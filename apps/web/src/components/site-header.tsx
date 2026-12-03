@@ -13,18 +13,21 @@ import {
   Code2,
   Compass,
   CreditCard,
+  Feather,
   Gamepad2,
   Goal,
   LayoutDashboard,
   LogOut,
   Menu,
   Plus,
+  Receipt,
   Search,
   Settings,
   Shield,
   Sparkles,
   Trophy,
   Users,
+  Wallet,
   Zap,
 } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
@@ -66,6 +69,10 @@ export const SCOREBOARD_LINKS: NavLink[] = [
   { label: 'Cricket hub', href: '/sports/cricket', description: 'T20, ODI, Test and The Hundred', icon: <CircleDot className="size-4" /> },
 ];
 
+export const FEATHER_LINKS: NavLink[] = [
+  { label: 'Events', href: '/feather', description: 'Name an event, then track money and costing', icon: <Feather className="size-4" /> },
+];
+
 export const SPORTS_LINKS: NavLink[] = [
   { label: 'Football', href: '/sports/football', description: 'Goals, ET and penalties', icon: <Goal className="size-4" /> },
 ];
@@ -95,6 +102,7 @@ const FIND_LINKS: NavLink[] = [
 const NAV_GROUPS: NavGroup[] = [
   { label: 'Create', items: CREATE_LINKS },
   { label: 'Scoreboard', items: SCOREBOARD_LINKS },
+  { label: 'Feather', items: FEATHER_LINKS },
 ];
 
 const TOP_LINKS: NavLink[] = [
@@ -233,6 +241,19 @@ function UserMenu() {
   );
 }
 
+function featherDrawerLinks(pathname: string): NavLink[] {
+  const eventId = pathname.match(/^\/feather\/([^/]+)/)?.[1];
+  if (!eventId) {
+    return [{ label: 'Feather', href: '/feather', icon: <Feather className="size-4" /> }];
+  }
+  return [
+    { label: 'Events', href: '/feather', icon: <Feather className="size-4" /> },
+    { label: 'Dashboard', href: `/feather/${eventId}`, icon: <LayoutDashboard className="size-4" /> },
+    { label: 'Add Money', href: `/feather/${eventId}/money`, icon: <Wallet className="size-4" /> },
+    { label: 'Add Costing', href: `/feather/${eventId}/costing`, icon: <Receipt className="size-4" /> },
+  ];
+}
+
 function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boolean }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -288,6 +309,7 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
               <Button asChild><Link href="/register">{t('nav.start')}</Link></Button>
             </div>
           )}
+          {section(t('nav.feather'), featherDrawerLinks(pathname ?? ''))}
           {loggedIn &&
             section('Account', [
               { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="size-4" /> },
@@ -363,6 +385,7 @@ export function SiteHeader({ className }: { className?: string }) {
         <nav aria-label="Primary" className="hidden items-center gap-0.5 lg:flex">
           <NavDropdown group={{ ...NAV_GROUPS[0]!, label: t('nav.create') }} />
           <NavDropdown group={{ ...NAV_GROUPS[1]!, label: t('nav.scoreboard') }} />
+          <NavDropdown group={{ ...NAV_GROUPS[2]!, label: t('nav.feather') }} />
           {TOP_LINKS.map((l) => {
             const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
             return (
@@ -399,7 +422,7 @@ export function SiteHeader({ className }: { className?: string }) {
               <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
                 <Link href="/login">{t('nav.signin')}</Link>
               </Button>
-              <Button size="sm" asChild>
+              <Button size="sm" className="hidden sm:inline-flex" asChild>
                 <Link href="/register">{t('nav.start')}</Link>
               </Button>
             </>

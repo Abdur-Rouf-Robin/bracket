@@ -32,14 +32,14 @@ export default function BrowsePage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <section className="gaming-card relative mb-10 overflow-hidden rounded-3xl px-6 py-12 text-center md:px-12">
           <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,var(--color-accent)_0%,transparent_60%)] opacity-20" />
           <p className="text-xs uppercase tracking-[0.3em] text-[var(--color-muted)]">Discover</p>
           <h1 className="font-display mt-2 text-4xl font-bold md:text-5xl">Find a tournament</h1>
           <p className="mx-auto mt-2 max-w-xl text-[var(--color-muted)]">Follow live brackets, browse upcoming events near you, or relive recent finals.</p>
-          <form onSubmit={submit} className="mx-auto mt-6 flex max-w-xl gap-2">
-            <div className="relative flex-1">
+          <form onSubmit={submit} className="mx-auto mt-6 flex max-w-xl flex-col gap-2 min-[420px]:flex-row">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
               <input
                 value={q}
@@ -48,7 +48,7 @@ export default function BrowsePage() {
                 className="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] py-3 pl-10 pr-3 text-sm outline-none focus:border-[var(--color-accent)]"
               />
             </div>
-            <button type="submit" className="rounded-xl bg-[var(--color-accent)] px-5 text-sm font-semibold text-[#041018]">Search</button>
+            <button type="submit" className="w-full rounded-xl bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#041018] min-[420px]:w-auto min-[420px]:py-0">Search</button>
           </form>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Chip href="/search?status=live" label="Live now" tone="live" />

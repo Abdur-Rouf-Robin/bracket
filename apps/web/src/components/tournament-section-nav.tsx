@@ -24,7 +24,7 @@ export function TournamentSectionNav({
   // Keep the active tab visible when the row overflows on small screens.
   useEffect(() => {
     const el = scrollerRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    el?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeTab]);
 
   return (

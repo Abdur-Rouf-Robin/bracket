@@ -28,6 +28,7 @@ import { DeveloperModule } from './developer/developer.module';
 import { InboxModule } from './inbox/inbox.module';
 import { AccountModule } from './account/account.module';
 import { SquadsModule } from './squads/squads.module';
+import { FeatherModule } from './feather/feather.module';
 
 const redisEnabled = process.env.REDIS_ENABLED === 'true';
 
@@ -54,6 +55,7 @@ const redisEnabled = process.env.REDIS_ENABLED === 'true';
     AuthModule,
     AccountModule,
     SquadsModule,
+    FeatherModule,
     CommunitiesModule,
     RankingsModule,
     TemplatesModule,

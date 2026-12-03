@@ -75,7 +75,7 @@ function EventPublicPageInner() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-7xl px-6 py-10">
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
           <div className="gaming-card h-64 animate-pulse rounded-3xl" />
           <div className="mt-8 grid gap-6 lg:grid-cols-3">
             <div className="panel-card h-40 animate-pulse rounded-2xl lg:col-span-2" />
@@ -114,7 +114,7 @@ function EventPublicPageInner() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <EventHeader event={event} />
 
         <div className="mt-8 grid gap-8 lg:grid-cols-3">

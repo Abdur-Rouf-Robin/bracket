@@ -101,7 +101,7 @@ function ManageCommunityPageInner() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-7xl px-6 py-10">
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
           <div className="h-8 w-64 animate-pulse rounded bg-[var(--color-surface)]" />
           <div className="mt-8 grid gap-6 lg:grid-cols-[220px_1fr]">
             <div className="panel-card h-96 animate-pulse rounded-2xl" />
@@ -141,7 +141,7 @@ function ManageCommunityPageInner() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <div className="size-14 shrink-0 overflow-hidden rounded-xl border border-[var(--color-line)] bg-[var(--color-card)]">

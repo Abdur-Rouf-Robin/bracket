@@ -293,7 +293,7 @@ export function LiveRail() {
   const live = !!data?.live?.length;
   return (
     <section className="container-page py-16">
-      <div className="mb-6 flex items-end justify-between gap-4">
+      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-accent)]">
             {live ? 'Happening now' : 'Coming up'}

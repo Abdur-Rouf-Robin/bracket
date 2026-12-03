@@ -80,7 +80,7 @@ export default function RankingPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <Link href={`/c/${slug}?tab=rankings`} className="text-sm text-[var(--color-muted)] hover:underline">
           ← {data?.community.name ?? 'Community'} rankings
         </Link>

@@ -38,9 +38,9 @@ export function DataTable<T>({
 }) {
   const pad = dense ? 'px-3 py-2' : 'px-4 py-3';
   return (
-    <div className={cn('card overflow-hidden', className)}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+    <div className={cn('card max-w-full overflow-hidden', className)}>
+      <div className="max-w-full overflow-x-auto">
+        <table className="w-full min-w-full text-sm">
           <thead className="bg-[var(--color-surface)] text-xs uppercase tracking-wide text-[var(--color-muted)]">
             <tr>
               {columns.map((c) => (

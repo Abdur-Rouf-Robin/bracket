@@ -78,19 +78,19 @@ function SearchInner() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <form
           onSubmit={(e) => { e.preventDefault(); setParams({ q: qInput.trim() || null }); }}
-          className="mb-6 flex gap-2"
+          className="mb-6 flex flex-col gap-2 sm:flex-row"
         >
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
             <input value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Search tournaments…" className="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] py-3 pl-10 pr-3 text-sm outline-none focus:border-[var(--color-accent)]" />
           </div>
-          <select className="field-select" value={sort} onChange={(e) => setParams({ sort: e.target.value })}>
+          <select className="field-select sm:w-44" value={sort} onChange={(e) => setParams({ sort: e.target.value })}>
             {SEARCH_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
           </select>
-          <button type="submit" className="rounded-xl bg-[var(--color-accent)] px-5 text-sm font-semibold text-[#041018]">Search</button>
+          <button type="submit" className="rounded-xl bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#041018] sm:py-0">Search</button>
         </form>
 
         <div className="grid gap-8 lg:grid-cols-[240px_1fr]">

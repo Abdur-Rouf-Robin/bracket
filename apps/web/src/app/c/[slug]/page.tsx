@@ -73,7 +73,7 @@ export default function CommunityPage() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-7xl px-6 py-10">
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
           <div className="gaming-card animate-pulse overflow-hidden rounded-2xl">
             <div className="aspect-[1920/820] max-h-[360px] bg-[var(--color-surface)]" />
             <div className="space-y-3 px-8 pb-6 pt-4">
@@ -118,7 +118,7 @@ export default function CommunityPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <CommunityHeader
           community={community}
           viewerRole={viewerRole}
