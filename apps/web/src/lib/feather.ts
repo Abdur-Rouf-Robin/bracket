@@ -28,6 +28,13 @@ export type PlayerDetail = {
   deposits: FeatherDeposit[];
 };
 
+export type FeatherCost = {
+  id: string;
+  featherNumber: number;
+  amount: number;
+  currency: FeatherCurrency;
+};
+
 export type FeatherSession = {
   id: string;
   date: string;

@@ -6,6 +6,7 @@ import {
   NotFoundException,
   forwardRef,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import {
   CricketExtraType,
   CricketFormat,
@@ -1247,7 +1248,7 @@ export class CricketService {
     return { teamMap, playerMap, homeRoster, awayRoster };
   }
 
-  async createStandalone(input: CricketCreateStandaloneInput) {
+  async createStandalone(input: CricketCreateStandaloneInput, ownerId?: string) {
     const cfg = setupFromInput(input);
     const slug = this.makeSlug();
     const editToken = this.makeEditToken();
@@ -1265,6 +1266,7 @@ export class CricketService {
         mode: 'STANDALONE',
         slug,
         title: input.title ?? `${input.homeTeamName} vs ${input.awayTeamName}`,
+        ownerId: ownerId ?? null,
         editTokenHash: this.hashToken(editToken),
         homeTeamName: input.homeTeamName,
         awayTeamName: input.awayTeamName,
@@ -1308,8 +1310,8 @@ export class CricketService {
     );
     return {
       ...board,
-      homeRoster: (cricket.homeRoster ?? []) as Array<{ id: string; name: string }>,
-      awayRoster: (cricket.awayRoster ?? []) as Array<{ id: string; name: string }>,
+      homeRoster: (cricket.homeRoster ?? []) as Array<{ id: string; name: string; captain?: boolean }>,
+      awayRoster: (cricket.awayRoster ?? []) as Array<{ id: string; name: string; captain?: boolean }>,
       toss: this.parseStandaloneToss(cricket),
     };
   }
@@ -2084,5 +2086,144 @@ export class CricketService {
     });
     await this.emitStandaloneUpdate(slug);
     return this.getStandaloneScoreboard(slug);
+  }
+
+  async listEvents(ownerId: string) {
+    const events = await this.prisma.cricketEvent.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: 'desc' },
+    });
+    const slugs = events.map((event) => event.slug).filter((slug): slug is string => !!slug);
+    const matches = slugs.length
+      ? await this.prisma.cricketMatch.findMany({
+          where: { slug: { in: slugs } },
+          select: { slug: true, homeTeamName: true, awayTeamName: true },
+        })
+      : [];
+    const bySlug = new Map(matches.map((match) => [match.slug, match]));
+    return events.map((event) => {
+      const match = event.slug ? bySlug.get(event.slug) : undefined;
+      return {
+        id: event.id,
+        name: event.name,
+        slug: event.slug,
+        homeTeamName: match?.homeTeamName ?? null,
+        awayTeamName: match?.awayTeamName ?? null,
+      };
+    });
+  }
+
+  async getEvent(ownerId: string, eventId: string) {
+    const event = await this.requireCricketEvent(ownerId, eventId);
+    return {
+      id: event.id,
+      name: event.name,
+      slug: event.slug,
+    };
+  }
+
+  async createEvent(ownerId: string, rawName: string) {
+    const name = rawName.trim().replace(/\s+/g, ' ');
+    if (name.length < 1 || name.length > 60) {
+      throw new BadRequestException('Event name must be 1–60 characters');
+    }
+    try {
+      const event = await this.prisma.cricketEvent.create({
+        data: { ownerId, name },
+      });
+      return { id: event.id, name: event.name, slug: null };
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new BadRequestException('That event name is already used');
+      }
+      throw err;
+    }
+  }
+
+  async removeEvent(ownerId: string, eventId: string) {
+    const event = await this.requireCricketEvent(ownerId, eventId);
+    if (event.slug) {
+      await this.prisma.cricketMatch.deleteMany({
+        where: { slug: event.slug, ownerId, mode: 'STANDALONE' },
+      });
+    }
+    await this.prisma.cricketEvent.delete({ where: { id: event.id } });
+    return { ok: true };
+  }
+
+  async startEvent(
+    ownerId: string,
+    eventId: string,
+    input: CricketCreateStandaloneInput,
+  ) {
+    const event = await this.requireCricketEvent(ownerId, eventId);
+    if (event.slug) {
+      throw new BadRequestException('This event already has a scoreboard');
+    }
+    const created = await this.createStandalone(
+      { ...input, title: event.name },
+      ownerId,
+    );
+    await this.prisma.cricketEvent.update({
+      where: { id: event.id },
+      data: { slug: created.slug },
+    });
+    return created;
+  }
+
+  async resumeEvent(ownerId: string, eventId: string) {
+    const event = await this.requireCricketEvent(ownerId, eventId);
+    if (!event.slug) {
+      return { id: event.id, name: event.name, slug: null, editToken: null };
+    }
+    return this.issueEventEditToken(event);
+  }
+
+  async resumeEventBySlug(ownerId: string, slug: string) {
+    const event = await this.prisma.cricketEvent.findFirst({
+      where: { ownerId, slug },
+    });
+    if (!event) throw new NotFoundException('Scoreboard not found');
+    return this.issueEventEditToken(event);
+  }
+
+  private async issueEventEditToken(event: {
+    id: string;
+    name: string;
+    slug: string | null;
+    ownerId: string;
+  }) {
+    if (!event.slug) {
+      return { id: event.id, name: event.name, slug: null, editToken: null };
+    }
+    const editToken = this.makeEditToken();
+    const updated = await this.prisma.cricketMatch.updateMany({
+      where: { slug: event.slug, ownerId: event.ownerId, mode: 'STANDALONE' },
+      data: { editTokenHash: this.hashToken(editToken) },
+    });
+    if (updated.count === 0) {
+      await this.prisma.cricketEvent.update({
+        where: { id: event.id },
+        data: { slug: null },
+      });
+      return { id: event.id, name: event.name, slug: null, editToken: null };
+    }
+    return {
+      id: event.id,
+      name: event.name,
+      slug: event.slug,
+      editToken,
+    };
+  }
+
+  private async requireCricketEvent(ownerId: string, eventId: string) {
+    const event = await this.prisma.cricketEvent.findFirst({
+      where: { id: eventId, ownerId },
+    });
+    if (!event) throw new NotFoundException('Event not found');
+    return event;
   }
 }

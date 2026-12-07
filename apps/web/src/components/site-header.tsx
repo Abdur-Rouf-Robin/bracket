@@ -10,6 +10,7 @@ import {
   ChevronDown,
   CircleDot,
   ClipboardList,
+  Coins,
   Code2,
   Compass,
   CreditCard,
@@ -65,7 +66,7 @@ export const CREATE_LINKS: NavLink[] = [
 ];
 
 export const SCOREBOARD_LINKS: NavLink[] = [
-  { label: 'New scoreboard', href: '/sports/cricket/free/new', description: 'Ball-by-ball, no tournament needed', icon: <ClipboardList className="size-4" /> },
+  { label: 'Events', href: '/sports/cricket/events', description: 'Name an event, then open the scoreboard', icon: <ClipboardList className="size-4" /> },
   { label: 'Cricket hub', href: '/sports/cricket', description: 'T20, ODI, Test and The Hundred', icon: <CircleDot className="size-4" /> },
 ];
 
@@ -251,6 +252,7 @@ function featherDrawerLinks(pathname: string): NavLink[] {
     { label: 'Dashboard', href: `/feather/${eventId}`, icon: <LayoutDashboard className="size-4" /> },
     { label: 'Add Money', href: `/feather/${eventId}/money`, icon: <Wallet className="size-4" /> },
     { label: 'Add Costing', href: `/feather/${eventId}/costing`, icon: <Receipt className="size-4" /> },
+    { label: 'Feather Cost', href: `/feather/${eventId}/cost`, icon: <Coins className="size-4" /> },
   ];
 }
 

@@ -236,6 +236,19 @@ export function buildInningsView(
     bowlingStats.set(ball.bowlerId, bowl);
   }
 
+  // Current batsmen belong on the card as soon as they come in, even on 0.
+  for (const id of [inn.strikerId, inn.nonStrikerId]) {
+    if (!id || battingStats.has(id)) continue;
+    battingStats.set(id, {
+      runs: 0,
+      balls: 0,
+      fours: 0,
+      sixes: 0,
+      isOut: false,
+      dismissal: null,
+    });
+  }
+
   const batting: CricketBattingRow[] = [...battingStats.entries()].map(
     ([playerId, s]) => {
       const duck = isDuck(s.runs, s.isOut);

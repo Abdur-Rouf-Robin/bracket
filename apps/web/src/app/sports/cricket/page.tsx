@@ -57,7 +57,7 @@ export default function CricketSportPage() {
 
         <div className="mb-10 grid gap-4 md:grid-cols-2">
           <Link
-            href="/sports/cricket/free/new"
+            href="/sports/cricket/events"
             className="gaming-card rounded-xl p-6 transition hover:border-[var(--color-accent)]/50"
           >
             <p className="text-xs uppercase tracking-wide text-[var(--color-accent)]">Free mode</p>
@@ -66,7 +66,7 @@ export default function CricketSportPage() {
               No tournament needed. Create a match, score ball-by-ball with run rate, ducks, DLS rain rule, and all-out.
             </p>
             <span className="mt-4 inline-block text-sm font-semibold text-[var(--color-accent)]">
-              Create free scoreboard →
+              Open scoreboard events →
             </span>
           </Link>
           <Link

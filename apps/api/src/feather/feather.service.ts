@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { FeatherCurrency, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import type { DepositInput, SessionInput } from './feather.schemas';
+import type { DepositInput, FeatherCostInput, SessionInput } from './feather.schemas';
 
 type MoneyBag = { BDT: number; USD: number };
 
@@ -344,6 +344,7 @@ export class FeatherService {
 
   async createSession(ownerId: string, eventId: string, input: SessionInput) {
     await this.requireEvent(ownerId, eventId);
+    await this.assertFeatherPriced(eventId, input.featherNumber);
     const playerIds = await this.assertPlayersInEvent(eventId, input.playerIds);
     const date = parseDay(input.date);
     const session = await this.prisma.featherSession.create({
@@ -364,6 +365,7 @@ export class FeatherService {
 
   async updateSession(ownerId: string, id: string, input: SessionInput) {
     const existing = await this.requireSession(ownerId, id);
+    await this.assertFeatherPriced(existing.eventId, input.featherNumber);
     const playerIds = await this.assertPlayersInEvent(existing.eventId, input.playerIds);
     const date = parseDay(input.date);
     const session = await this.prisma.$transaction(async (tx) => {
@@ -389,6 +391,91 @@ export class FeatherService {
     await this.requireSession(ownerId, id);
     await this.prisma.featherSession.delete({ where: { id } });
     return { ok: true };
+  }
+
+  async listCosts(ownerId: string, eventId: string) {
+    await this.requireEvent(ownerId, eventId);
+    const costs = await this.prisma.featherCost.findMany({
+      where: { eventId },
+      orderBy: [{ featherNumber: 'asc' }, { createdAt: 'asc' }],
+    });
+    return costs.map((cost) => this.presentCost(cost));
+  }
+
+  async createCost(ownerId: string, eventId: string, input: FeatherCostInput) {
+    await this.requireEvent(ownerId, eventId);
+    await this.assertFeatherNumberFree(eventId, input.featherNumber);
+    try {
+      const cost = await this.prisma.featherCost.create({
+        data: {
+          eventId,
+          featherNumber: input.featherNumber,
+          amount: new Prisma.Decimal(input.amount.toFixed(2)),
+          currency: input.currency,
+        },
+      });
+      return this.presentCost(cost);
+    } catch (err) {
+      if (isUniqueError(err)) {
+        throw new BadRequestException('That feather number is already added');
+      }
+      throw err;
+    }
+  }
+
+  async updateCost(ownerId: string, id: string, input: FeatherCostInput) {
+    const existing = await this.requireCost(ownerId, id);
+    if (input.featherNumber !== existing.featherNumber) {
+      const used = await this.prisma.featherSession.count({
+        where: { eventId: existing.eventId, featherNumber: existing.featherNumber },
+      });
+      if (used > 0) {
+        throw new BadRequestException('This feather is used in Add Costing. Remove those days before changing the number.');
+      }
+      await this.assertFeatherNumberFree(existing.eventId, input.featherNumber, id);
+    }
+    try {
+      const cost = await this.prisma.featherCost.update({
+        where: { id },
+        data: {
+          featherNumber: input.featherNumber,
+          amount: new Prisma.Decimal(input.amount.toFixed(2)),
+          currency: input.currency,
+        },
+      });
+      return this.presentCost(cost);
+    } catch (err) {
+      if (isUniqueError(err)) {
+        throw new BadRequestException('That feather number is already added');
+      }
+      throw err;
+    }
+  }
+
+  async removeCost(ownerId: string, id: string) {
+    const existing = await this.requireCost(ownerId, id);
+    const used = await this.prisma.featherSession.count({
+      where: { eventId: existing.eventId, featherNumber: existing.featherNumber },
+    });
+    if (used > 0) {
+      throw new BadRequestException('This feather is used in Add Costing. Remove those days first.');
+    }
+    await this.prisma.featherCost.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  private presentCost(cost: {
+    id: string;
+    featherNumber: number;
+    amount: Prisma.Decimal;
+    currency: FeatherCurrency;
+  }) {
+    return {
+      id: cost.id,
+      featherNumber: cost.featherNumber,
+      amount: asMoney(cost.amount),
+      currency: cost.currency,
+    };
   }
 
   private presentSession(session: {
@@ -466,6 +553,36 @@ export class FeatherService {
     });
     if (!session) throw new NotFoundException('Costing not found');
     return session;
+  }
+
+  private async requireCost(ownerId: string, id: string) {
+    const cost = await this.prisma.featherCost.findFirst({
+      where: { id, event: { ownerId } },
+    });
+    if (!cost) throw new NotFoundException('Feather cost not found');
+    return cost;
+  }
+
+  private async assertFeatherPriced(eventId: string, featherNumber: number) {
+    const cost = await this.prisma.featherCost.findFirst({
+      where: { eventId, featherNumber },
+      select: { id: true },
+    });
+    if (!cost) {
+      throw new BadRequestException('Add this feather number on Feather Cost first');
+    }
+  }
+
+  private async assertFeatherNumberFree(eventId: string, featherNumber: number, exceptId?: string) {
+    const taken = await this.prisma.featherCost.findFirst({
+      where: {
+        eventId,
+        featherNumber,
+        ...(exceptId ? { NOT: { id: exceptId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (taken) throw new BadRequestException('That feather number is already added');
   }
 
   private async assertPlayersInEvent(eventId: string, playerIds: string[]) {

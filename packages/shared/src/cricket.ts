@@ -161,6 +161,7 @@ export type CricketSetBatsmenInput = z.infer<typeof cricketSetBatsmenSchema>;
 export const cricketRosterPlayerSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(80),
+  captain: z.boolean().optional(),
 });
 
 export const cricketCreateStandaloneSchema = z.object({
@@ -695,8 +696,8 @@ export type CricketScoreboard = {
   strikeRotationMode: CricketStrikeRotationMode;
   homeTeamName: string | null;
   awayTeamName: string | null;
-  homeRoster?: Array<{ id: string; name: string }>;
-  awayRoster?: Array<{ id: string; name: string }>;
+  homeRoster?: Array<{ id: string; name: string; captain?: boolean }>;
+  awayRoster?: Array<{ id: string; name: string; captain?: boolean }>;
   innings: CricketInningsView[];
   superOverPending: boolean;
   toss?: {

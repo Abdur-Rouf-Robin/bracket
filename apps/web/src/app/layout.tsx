@@ -7,12 +7,14 @@ const syne = Syne({
   subsets: ['latin'],
   variable: '--font-syne',
   display: 'swap',
+  preload: false,
 });
 
 const dmSans = DM_Sans({
   subsets: ['latin'],
   variable: '--font-dm',
   display: 'swap',
+  preload: false,
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bracket.arrobin.com';

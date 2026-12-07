@@ -22,6 +22,12 @@ export const depositSchema = z.object({
   currency: currencyField,
 });
 
+export const featherCostSchema = z.object({
+  featherNumber: z.number().int().min(1).max(100_000),
+  amount: amountField,
+  currency: currencyField,
+});
+
 export const sessionSchema = z.object({
   date: dateField,
   featherNumber: z.number().int().min(1).max(100_000),
@@ -32,3 +38,4 @@ export const sessionSchema = z.object({
 
 export type DepositInput = z.infer<typeof depositSchema>;
 export type SessionInput = z.infer<typeof sessionSchema>;
+export type FeatherCostInput = z.infer<typeof featherCostSchema>;

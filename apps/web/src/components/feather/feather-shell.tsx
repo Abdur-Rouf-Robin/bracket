@@ -31,6 +31,7 @@ export function FeatherShell({
         { href: `/feather/${eventId}`, label: 'Dashboard', exact: true },
         { href: `/feather/${eventId}/money`, label: 'Add Money' },
         { href: `/feather/${eventId}/costing`, label: 'Add Costing' },
+        { href: `/feather/${eventId}/cost`, label: 'Feather Cost' },
       ]
     : [{ href: '/feather', label: 'Events', exact: true }];
 

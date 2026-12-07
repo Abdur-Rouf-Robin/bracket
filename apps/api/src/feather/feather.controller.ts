@@ -17,8 +17,10 @@ import {
   createEventSchema,
   createPlayerSchema,
   depositSchema,
+  featherCostSchema,
   sessionSchema,
   type DepositInput,
+  type FeatherCostInput,
   type SessionInput,
 } from './feather.schemas';
 
@@ -134,6 +136,34 @@ export class FeatherController {
   @Delete('deposits/:id')
   removeDeposit(@CurrentUser() user: { id: string }, @Param('id') id: string) {
     return this.feather.removeDeposit(user.id, id);
+  }
+
+  @Get('events/:eventId/costs')
+  costs(@CurrentUser() user: { id: string }, @Param('eventId') eventId: string) {
+    return this.feather.listCosts(user.id, eventId);
+  }
+
+  @Post('events/:eventId/costs')
+  createCost(
+    @CurrentUser() user: { id: string },
+    @Param('eventId') eventId: string,
+    @Body(new ZodValidationPipe(featherCostSchema)) body: FeatherCostInput,
+  ) {
+    return this.feather.createCost(user.id, eventId, body);
+  }
+
+  @Patch('costs/:id')
+  updateCost(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(featherCostSchema)) body: FeatherCostInput,
+  ) {
+    return this.feather.updateCost(user.id, id, body);
+  }
+
+  @Delete('costs/:id')
+  removeCost(@CurrentUser() user: { id: string }, @Param('id') id: string) {
+    return this.feather.removeCost(user.id, id);
   }
 
   @Patch('sessions/:id')

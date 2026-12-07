@@ -6,28 +6,39 @@ import { useEffect, useState } from 'react';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
 import { CricketScoreboardPanel } from '@/components/cricket-scoreboard';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 
 export default function FreeCricketLivePage() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
+  const { token } = useAuth();
   const [editToken, setEditToken] = useState('');
 
   useEffect(() => {
     const stored = localStorage.getItem(`cricket-edit-${slug}`);
-    if (stored) setEditToken(stored);
-  }, [slug]);
+    if (stored) {
+      setEditToken(stored);
+      return;
+    }
+    if (!token) return;
+    api<{ editToken: string | null }>(`/cricket/events/by-slug/${slug}`, { token })
+      .then((opened) => {
+        if (!opened.editToken) return;
+        localStorage.setItem(`cricket-edit-${slug}`, opened.editToken);
+        setEditToken(opened.editToken);
+      })
+      .catch(() => {});
+  }, [slug, token]);
 
   return (
     <div className="min-h-screen">
       <SiteHeader />
       <SportNav />
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <div className="mb-6 flex flex-wrap items-center gap-3 text-sm">
-          <Link href="/sports/cricket" className="text-[var(--color-muted)] hover:text-[var(--color-ink)]">
-            ← Cricket hub
-          </Link>
-          <span className="text-[var(--color-muted)]">Free scoreboard · /live/{slug}</span>
-        </div>
+      <main className="mx-auto max-w-3xl px-3 py-3 sm:px-4 sm:py-4">
+        <Link href="/sports/cricket/events" className="mb-2 inline-block text-xs text-[var(--color-muted)] hover:text-[var(--color-ink)]">
+          ← Events
+        </Link>
         <CricketScoreboardPanel
           variant="standalone"
           slug={slug}
