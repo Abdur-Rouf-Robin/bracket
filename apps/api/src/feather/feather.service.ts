@@ -66,6 +66,22 @@ function cleanLabel(name: string, max: number, label: string): string {
   return cleaned;
 }
 
+export async function dropFeatherPlayer(tx: Prisma.TransactionClient, playerId: string, eventId: string) {
+  const links = await tx.featherSessionPlayer.findMany({
+    where: { playerId },
+    select: { sessionId: true },
+  });
+  await tx.featherPlayer.delete({ where: { id: playerId } });
+  const sessionIds = links.map((link) => link.sessionId);
+  if (!sessionIds.length) return;
+  const sessions = await tx.featherSession.findMany({
+    where: { id: { in: sessionIds }, eventId },
+    select: { id: true, players: { select: { playerId: true } } },
+  });
+  const empty = sessions.filter((session) => session.players.length === 0).map((session) => session.id);
+  if (empty.length) await tx.featherSession.deleteMany({ where: { id: { in: empty } } });
+}
+
 function isUniqueError(err: unknown): boolean {
   return (
     err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
@@ -91,9 +107,84 @@ export class FeatherService {
     }));
   }
 
+  async openForBoard(ownerId: string, boardEventId: string, rawName: string, names: string[] = []) {
+    const name = cleanLabel(rawName, 60, 'Event name');
+    let event = await this.prisma.featherEvent.findFirst({ where: { ownerId, boardEventId } });
+    if (!event) {
+      const byName = await this.prisma.featherEvent.findFirst({ where: { ownerId, name } });
+      if (byName && !byName.boardEventId) {
+        event = await this.prisma.featherEvent.update({ where: { id: byName.id }, data: { boardEventId } });
+      } else if (byName) {
+        event = byName;
+      } else {
+        const last = await this.prisma.featherEvent.findFirst({
+          where: { ownerId },
+          orderBy: { sortOrder: 'desc' },
+          select: { sortOrder: true },
+        });
+        try {
+          event = await this.prisma.featherEvent.create({
+            data: { ownerId, name, boardEventId, sortOrder: (last?.sortOrder ?? -1) + 1 },
+          });
+        } catch (err) {
+          if (!isUniqueError(err)) throw err;
+          event = await this.prisma.featherEvent.findFirst({ where: { ownerId, boardEventId } });
+          if (!event) throw new BadRequestException('That event name is already used');
+        }
+      }
+    }
+    const added = await this.copyNames(event.id, names);
+    return { id: event.id, name: event.name, boardEventId: event.boardEventId, added };
+  }
+
   async getEvent(ownerId: string, eventId: string) {
     const event = await this.requireEvent(ownerId, eventId);
-    return { id: event.id, name: event.name };
+    return { id: event.id, name: event.name, boardEventId: event.boardEventId };
+  }
+
+  private async copyNames(eventId: string, names: string[]) {
+    const existing = await this.prisma.featherPlayer.findMany({ where: { eventId }, select: { name: true } });
+    const have = new Set(existing.map((row) => row.name.toLowerCase()));
+    let added = 0;
+    for (const raw of names) {
+      const cleaned = raw.trim().replace(/\s+/g, ' ');
+      if (cleaned.length < 1 || cleaned.length > 40 || have.has(cleaned.toLowerCase())) continue;
+      const last = await this.prisma.featherPlayer.findFirst({
+        where: { eventId },
+        orderBy: { sortOrder: 'desc' },
+        select: { sortOrder: true },
+      });
+      try {
+        await this.prisma.featherPlayer.create({
+          data: { eventId, name: cleaned, sortOrder: (last?.sortOrder ?? -1) + 1 },
+        });
+        have.add(cleaned.toLowerCase());
+        added += 1;
+      } catch (err) {
+        if (!isUniqueError(err)) throw err;
+      }
+    }
+    return added;
+  }
+
+  async importPlayers(ownerId: string, eventId: string, sourceEventId?: string, names?: string[]) {
+    await this.requireEvent(ownerId, eventId);
+    let picked: string[];
+    if (sourceEventId) {
+      if (sourceEventId === eventId) throw new BadRequestException('Choose a different event');
+      await this.requireEvent(ownerId, sourceEventId);
+      const rows = await this.prisma.featherPlayer.findMany({
+        where: { eventId: sourceEventId },
+        select: { name: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      });
+      const wanted = names?.map((name) => name.trim().toLowerCase());
+      picked = (wanted?.length ? rows.filter((row) => wanted.includes(row.name.toLowerCase())) : rows).map((row) => row.name);
+    } else {
+      picked = (names ?? []).map((name) => name.trim()).filter(Boolean);
+    }
+    const added = await this.copyNames(eventId, picked);
+    return { added };
   }
 
   async createEvent(ownerId: string, rawName: string) {
@@ -219,12 +310,36 @@ export class FeatherService {
   async renamePlayer(ownerId: string, id: string, rawName: string) {
     const player = await this.requirePlayer(ownerId, id);
     const name = cleanLabel(rawName, 40, 'Name');
+    if (player.name === name) return this.prisma.featherPlayer.findFirstOrThrow({ where: { id }, select: playerSelect });
     await this.assertPlayerNameFree(player.eventId, name, id);
+    const event = await this.prisma.featherEvent.findFirst({
+      where: { id: player.eventId, ownerId },
+      select: { boardEventId: true },
+    });
+    if (event?.boardEventId) {
+      const clash = await this.prisma.badmintonRosterPlayer.findFirst({
+        where: { eventId: event.boardEventId, name },
+      });
+      if (clash) throw new BadRequestException('That name is already on this event');
+    }
     try {
-      return await this.prisma.featherPlayer.update({
-        where: { id },
-        data: { name },
-        select: playerSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.featherPlayer.update({
+          where: { id },
+          data: { name },
+          select: playerSelect,
+        });
+        if (event?.boardEventId) {
+          await tx.badmintonRosterPlayer.updateMany({
+            where: { eventId: event.boardEventId, name: player.name },
+            data: { name },
+          });
+          await tx.badmintonPoint.updateMany({
+            where: { playerName: player.name, match: { eventId: event.boardEventId } },
+            data: { playerName: name },
+          });
+        }
+        return updated;
       });
     } catch (err) {
       if (isUniqueError(err)) {
@@ -236,23 +351,7 @@ export class FeatherService {
 
   async removePlayer(ownerId: string, id: string) {
     const player = await this.requirePlayer(ownerId, id);
-    const links = await this.prisma.featherSessionPlayer.findMany({
-      where: { playerId: id },
-      select: { sessionId: true },
-    });
-    await this.prisma.featherPlayer.delete({ where: { id } });
-    const sessionIds = links.map((link) => link.sessionId);
-    if (!sessionIds.length) return { ok: true };
-    const sessions = await this.prisma.featherSession.findMany({
-      where: { id: { in: sessionIds }, eventId: player.eventId },
-      select: { id: true, players: { select: { playerId: true } } },
-    });
-    const empty = sessions
-      .filter((session) => session.players.length === 0)
-      .map((session) => session.id);
-    if (empty.length) {
-      await this.prisma.featherSession.deleteMany({ where: { id: { in: empty } } });
-    }
+    await this.prisma.$transaction((tx) => dropFeatherPlayer(tx, id, player.eventId));
     return { ok: true };
   }
 

@@ -16,6 +16,7 @@ import { Select } from '@/components/ui/select';
 import { Check, ChevronDown, Pencil, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useBoardCopy } from '@/lib/board-copy';
 import {
   formatDay,
   formatMoney,
@@ -39,6 +40,7 @@ export default function FeatherCostingPage() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
   const { token } = useAuth();
+  const copy = useBoardCopy();
   const qc = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [date, setDate] = useState(todayInputValue);
@@ -155,17 +157,17 @@ export default function FeatherCostingPage() {
   }
 
   const columns: Column<FeatherSession>[] = [
-    { id: 'date', header: 'Date', className: 'whitespace-nowrap', cell: (row) => formatDay(row.date) },
+    { id: 'date', header: copy.date, className: 'whitespace-nowrap', cell: (row) => formatDay(row.date) },
     {
       id: 'feathers',
-      header: 'Feather',
+      header: copy.featherWord,
       align: 'right',
       className: 'whitespace-nowrap',
       cell: (row) => <span className="tabular-nums">{row.featherNumber}</span>,
     },
     {
       id: 'cost',
-      header: 'Per person',
+      header: copy.perPerson,
       align: 'right',
       className: 'whitespace-nowrap',
       cell: (row) => (
@@ -176,14 +178,14 @@ export default function FeatherCostingPage() {
     },
     {
       id: 'count',
-      header: 'Players',
+      header: copy.players,
       align: 'right',
       className: 'whitespace-nowrap',
       cell: (row) => <span className="tabular-nums">{row.players.length}</span>,
     },
     {
       id: 'total',
-      header: 'Total cost',
+      header: copy.totalCost,
       align: 'right',
       className: 'whitespace-nowrap',
       cell: (row) => (
@@ -194,7 +196,7 @@ export default function FeatherCostingPage() {
     },
     {
       id: 'names',
-      header: 'Names',
+      header: copy.namesWord,
       cell: (row) => <DayPlayers players={row.players} />,
     },
     {
@@ -238,7 +240,7 @@ export default function FeatherCostingPage() {
       <form onSubmit={onSubmit} className="card mt-8 space-y-5 p-4 md:p-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <Label htmlFor="cost-date">Date</Label>
+            <Label htmlFor="cost-date">{copy.date}</Label>
             <Input
               id="cost-date"
               type="date"
@@ -249,7 +251,7 @@ export default function FeatherCostingPage() {
             />
           </div>
           <div>
-            <Label htmlFor="feather-number">Feather number</Label>
+            <Label htmlFor="feather-number">{copy.featherNumber}</Label>
             {costs.isLoading || !token ? (
               <p className="mt-2 text-sm text-[var(--color-muted)]">Loading feather numbers…</p>
             ) : priced.length === 0 ? (
@@ -274,7 +276,7 @@ export default function FeatherCostingPage() {
             )}
           </div>
           <div>
-            <Label htmlFor="per-person">Per person</Label>
+            <Label htmlFor="per-person">{copy.perPerson}</Label>
             <Input
               id="per-person"
               type="number"
@@ -288,7 +290,7 @@ export default function FeatherCostingPage() {
             />
           </div>
           <div>
-            <Label htmlFor="cost-unit">Unit</Label>
+            <Label htmlFor="cost-unit">{copy.unit}</Label>
             <Select
               value={currency}
               onChange={(value) => setCurrency(value as FeatherCurrency)}
@@ -298,7 +300,7 @@ export default function FeatherCostingPage() {
         </div>
 
         <div>
-          <Label>Who played</Label>
+          <Label>{copy.whoPlayed}</Label>
           {players.isLoading || !token ? (
             <p className="mt-2 text-sm text-[var(--color-muted)]">Loading players…</p>
           ) : (players.data ?? []).length === 0 ? (
@@ -330,13 +332,13 @@ export default function FeatherCostingPage() {
         </div>
       </form>
 
-      <h2 className="font-display mb-3 mt-10 text-lg font-bold">Previous days</h2>
+      <h2 className="font-display mb-3 mt-10 text-lg font-bold">{copy.previousDays}</h2>
       <DataTable
         columns={columns}
         rows={sessions.data ?? []}
         rowKey={(row) => row.id}
         loading={sessions.isLoading || !token}
-        emptyMessage="No costing yet. The days you save show up here."
+        emptyMessage={copy.noCostingYet}
       />
     </FeatherShell>
   );

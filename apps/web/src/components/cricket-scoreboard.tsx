@@ -1,6 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
   CricketInningsStatus,
@@ -14,15 +16,22 @@ import {
   type BowlerLimitSettings,
   type CricketFormat,
   type CricketBallInput,
+  type CricketCorrectLimitsInput,
+  type CricketReassignBallInput,
+  type CricketRenameOnBoardInput,
+  type CricketReplaceBatsmanInput,
   type CricketScoreboard,
   type CricketWicketType,
 } from '@bracket/shared';
-import { ArrowLeftRight, ChevronDown, CloudRain, MoreHorizontal, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, CloudRain, Link2, MoreHorizontal, Settings, Undo2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { io } from 'socket.io-client';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { CricketCoinToss } from '@/components/cricket-coin-toss-dynamic';
+import { CricketFixPanel } from '@/components/cricket-fix-panel';
 import { api } from '@/lib/api';
+import { endReasonLabel, localizeCricketResult, localizeDismissal, useCricketCopy, wicketLabel } from '@/lib/cricket-copy';
 import type { Match, Team, Tournament } from '@/lib/types';
 
 const SETUP_FORMATS = Object.keys(CRICKET_FORMAT_PRESETS) as CricketFormat[];
@@ -127,6 +136,8 @@ function bowlerOptions(
 }
 
 export function CricketScoreboardPanel(props: Props) {
+  const router = useRouter();
+  const copy = useCricketCopy();
   const standalone = isStandalone(props);
   const match = standalone ? null : props.match;
   const tournament = standalone ? null : props.tournament;
@@ -158,6 +169,7 @@ export function CricketScoreboardPanel(props: Props) {
   const [wicketOpen, setWicketOpen] = useState(false);
   const [extraOpen, setExtraOpen] = useState<'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE' | null>(null);
   const [dock, setDock] = useState<null | 'dls' | 'more'>(null);
+  const [fixOpen, setFixOpen] = useState(false);
   const [wicketType, setWicketType] = useState<CricketWicketType>('LBW');
   const [dismissedId, setDismissedId] = useState('');
   const [fielderId, setFielderId] = useState('');
@@ -244,6 +256,9 @@ export function CricketScoreboardPanel(props: Props) {
   const activeInnings = board?.innings.find(
     (i) => i.status === CricketInningsStatus.IN_PROGRESS,
   );
+  const scoreInnings =
+    activeInnings ??
+    [...(board?.innings ?? [])].reverse().find((inn) => inn.status !== 'NOT_STARTED');
 
   const maxWickets = activeInnings?.maxWicketsForInnings ?? board?.maxWickets ?? 10;
   const lastManStanding =
@@ -254,6 +269,15 @@ export function CricketScoreboardPanel(props: Props) {
   const needsNewBatsman = needsStriker || needsNonStriker;
   const needsBowlerChange = !!activeInnings && activeInnings.overCompletePending;
   const isManualStrike = (board?.strikeRotationMode ?? 'AUTO') === 'MANUAL';
+  const regularDone = (board?.innings ?? []).filter(
+    (inn) => !inn.isSuperOver && inn.status === 'COMPLETED',
+  ).length;
+  const matchDone =
+    (board?.format ?? 'T20') !== 'TEST' &&
+    regularDone >= 2 &&
+    !board?.resultPending &&
+    !activeInnings &&
+    !board?.superOverPending;
   const canRecordBall =
     !!activeInnings &&
     !needsNewBatsman &&
@@ -264,9 +288,10 @@ export function CricketScoreboardPanel(props: Props) {
   const activeBattingRoster = useMemo(() => {
     if (!activeInnings) return [];
     if (standalone) {
-      return activeInnings.battingTeamId === 'home'
+      const rows = activeInnings.battingTeamId === 'home'
         ? board?.homeRoster ?? []
         : board?.awayRoster ?? [];
+      return rows.filter((player) => !player.substitute);
     }
     return activeInnings.battingTeamId === match!.homeTeamId
       ? homeSquad?.players ?? []
@@ -276,9 +301,10 @@ export function CricketScoreboardPanel(props: Props) {
   const activeBowlingRoster = useMemo(() => {
     if (!activeInnings) return [];
     if (standalone) {
-      return activeInnings.bowlingTeamId === 'home'
+      const rows = activeInnings.bowlingTeamId === 'home'
         ? board?.homeRoster ?? []
         : board?.awayRoster ?? [];
+      return rows.filter((player) => !player.substitute);
     }
     return activeInnings.bowlingTeamId === match!.homeTeamId
       ? homeSquad?.players ?? []
@@ -486,8 +512,32 @@ export function CricketScoreboardPanel(props: Props) {
   });
 
   const undoMut = useMutation({
-    mutationFn: () => api<CricketScoreboard>(`${apiBase}/undo`, apiOpts('POST')),
-    onSuccess: (data) => qc.setQueryData(boardKey, data),
+    mutationFn: () =>
+      api<
+        CricketScoreboard & {
+          undone: {
+            isWicket: boolean;
+            wicketType: CricketWicketType | null;
+            dismissedPlayerId: string | null;
+            fielderId: string | null;
+            incomingId: string | null;
+          } | null;
+        }
+      >(`${apiBase}/undo`, apiOpts('POST')),
+    onSuccess: (data) => {
+      const { undone, ...board } = data;
+      qc.setQueryData(boardKey, board);
+      setError('');
+      if (undone?.wicketType || undone?.dismissedPlayerId) {
+        setWicketOpen(true);
+        setExtraOpen(null);
+        setDock(null);
+        if (undone.wicketType) setWicketType(undone.wicketType);
+        setDismissedId(undone.dismissedPlayerId ?? '');
+        setFielderId(undone.fielderId ?? '');
+        setNewBatsmanId(undone.incomingId ?? '');
+      }
+    },
     onError: (e: Error) => setError(e.message),
   });
 
@@ -504,6 +554,56 @@ export function CricketScoreboardPanel(props: Props) {
     onSuccess: (data) => {
       qc.setQueryData(boardKey, data);
       setNewBatsmanId('');
+      setError('');
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const fixLimitsMut = useMutation({
+    mutationFn: (body: CricketCorrectLimitsInput) =>
+      api<CricketScoreboard>(`${apiBase}/correct`, apiOpts('POST', body)),
+    onSuccess: (data) => {
+      qc.setQueryData(boardKey, data);
+      setError('');
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const fixBallMut = useMutation({
+    mutationFn: (body: CricketReassignBallInput) =>
+      api<CricketScoreboard>(`${apiBase}/balls/reassign`, apiOpts('POST', body)),
+    onSuccess: (data) => {
+      qc.setQueryData(boardKey, data);
+      setError('');
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const subMut = useMutation({
+    mutationFn: (body: { fromId: string; toId: string }) =>
+      api<CricketScoreboard>(`${apiBase}/substitute`, apiOpts('POST', body)),
+    onSuccess: (data) => {
+      qc.setQueryData(boardKey, data);
+      setError('');
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const fixReplaceMut = useMutation({
+    mutationFn: (body: CricketReplaceBatsmanInput) =>
+      api<CricketScoreboard>(`${apiBase}/batsmen/replace`, apiOpts('POST', body)),
+    onSuccess: (data) => {
+      qc.setQueryData(boardKey, data);
+      setError('');
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const fixNameMut = useMutation({
+    mutationFn: (body: CricketRenameOnBoardInput) =>
+      api<CricketScoreboard>(`${apiBase}/players/rename`, apiOpts('POST', body)),
+    onSuccess: (data) => {
+      qc.setQueryData(boardKey, data);
       setError('');
     },
     onError: (e: Error) => setError(e.message),
@@ -568,6 +668,25 @@ export function CricketScoreboardPanel(props: Props) {
     onSuccess: (data) => {
       qc.setQueryData(boardKey, data);
       if (!standalone) void qc.invalidateQueries({ queryKey: ['tournament'] });
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const settleMut = useMutation({
+    mutationFn: () => api<CricketScoreboard>(`${apiBase}/result/finalize`, apiOpts('POST')),
+    onSuccess: (data) => {
+      qc.setQueryData(boardKey, data);
+      setError('');
+      if (!standalone) void qc.invalidateQueries({ queryKey: ['tournament'] });
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const continueMut = useMutation({
+    mutationFn: () => api<CricketScoreboard>(`${apiBase}/result/continue`, apiOpts('POST')),
+    onSuccess: (data) => {
+      qc.setQueryData(boardKey, data);
+      setError('');
     },
     onError: (e: Error) => setError(e.message),
   });
@@ -733,35 +852,64 @@ export function CricketScoreboardPanel(props: Props) {
     setWicketOpen(false);
   }
 
+  function showFix() {
+    setFixOpen(true);
+    setDock(null);
+    requestAnimationFrame(() => {
+      const el = document.getElementById('cricket-setup');
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY - 72;
+      window.scrollTo({ top, behavior: 'instant' });
+    });
+  }
+
+  function sideRoster(teamId: string): Array<{ id: string; name: string; substitute?: boolean }> {
+    if (standalone) {
+      return teamId === 'home' ? (board?.homeRoster ?? []) : (board?.awayRoster ?? []);
+    }
+    if (!match) return [];
+    return teamId === match.homeTeamId
+      ? (homeSquad?.players ?? [])
+      : (awaySquad?.players ?? []);
+  }
+
+  function rosterFor(teamId: string) {
+    return sideRoster(teamId).filter((player) => !player.substitute);
+  }
+
+  function extrasFor(teamId: string) {
+    return sideRoster(teamId).filter((player) => player.substitute);
+  }
+
   if (isLoading) {
-    return <p className="text-[var(--color-muted)]">Loading scoreboard…</p>;
+    return <p className="text-[var(--color-muted)]">{copy.loadingBoard}</p>;
   }
 
   return (
     <div className="space-y-3">
-      {activeInnings && (
+      {scoreInnings && (
         <div className="sticky top-16 z-40 -mx-3 border-b border-[var(--color-line)] bg-[var(--color-card)]/95 px-3 py-2 shadow-sm backdrop-blur-md sm:fixed sm:inset-x-auto sm:right-5 sm:top-[6.6rem] sm:mx-0 sm:w-40 sm:rounded-2xl sm:border sm:px-3 sm:py-2.5 sm:text-center sm:shadow-[var(--shadow-pop)]">
           <div className="flex items-center justify-between gap-3 sm:block">
             <p className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-              {activeInnings.isSuperOver ? 'Super over' : `Inn ${activeInnings.inningsNumber}`}
+              {scoreInnings.isSuperOver ? copy.superOver : `${copy.innings} ${scoreInnings.inningsNumber}`}
               {' · '}
-              {activeInnings.battingTeamName}
+              {scoreInnings.battingTeamName}
             </p>
             <p className="font-display text-2xl font-bold leading-none tabular-nums sm:text-4xl">
-              {activeInnings.runs}/{activeInnings.wickets}
+              {scoreInnings.runs}/{scoreInnings.wickets}
             </p>
             <p className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] sm:mt-1 sm:text-xs">
-              {activeInnings.oversDisplay}
-              {inningsMaxOvers > 0 ? `/${inningsMaxOvers}` : ''} ov · RR {activeInnings.runRate}
+              {scoreInnings.oversDisplay}
+              {inningsMaxOvers > 0 ? `/${inningsMaxOvers}` : ''} ov · RR {scoreInnings.runRate}
             </p>
           </div>
-          {(activeInnings.requiredRunRate != null || activeInnings.targetRuns != null || board?.powerplay?.active) && (
+          {(scoreInnings.requiredRunRate != null || scoreInnings.targetRuns != null || board?.powerplay?.active) && (
             <p className="mt-0.5 text-right font-mono text-[10px] text-[var(--color-muted)] sm:text-center">
-              {activeInnings.targetRuns != null && `Tgt ${activeInnings.targetRuns}`}
-              {activeInnings.requiredRunRate != null && ` · RRR ${activeInnings.requiredRunRate}`}
+              {scoreInnings.targetRuns != null && `Tgt ${scoreInnings.targetRuns}`}
+              {scoreInnings.requiredRunRate != null && ` · RRR ${scoreInnings.requiredRunRate}`}
               {board?.powerplay?.active && (
                 <span className="font-semibold text-amber-600">
-                  {activeInnings.targetRuns != null || activeInnings.requiredRunRate != null ? ' · ' : ''}
+                  {scoreInnings.targetRuns != null || scoreInnings.requiredRunRate != null ? ' · ' : ''}
                   PP {board.powerplay.ballsUsed}/{board.powerplay.ballsTotal}
                 </span>
               )}
@@ -778,13 +926,43 @@ export function CricketScoreboardPanel(props: Props) {
         </h2>
         <p className="truncate text-xs text-[var(--color-muted)]">
           {board?.matchSummary.result
-            ? board.matchSummary.result
+            ? localizeCricketResult(copy, board.matchSummary.result)
             : board?.configured
               ? `${CRICKET_FORMAT_PRESETS[board.format ?? 'T20']?.label ?? board.format} · ${board.maxOvers <= 0 ? 'unlimited' : `${board.maxOvers} ov`}`
               : 'Cricket scoreboard'}
           {board?.matchSummary.homePoints != null &&
             ` · Pts ${board.matchSummary.homePoints}–${board.matchSummary.awayPoints}`}
         </p>
+        {board?.mvp && (
+          <p className="mt-1 text-xs font-semibold">
+            {copy.mvp}: {board.mvp.playerName}
+            {board.mvp.teamName ? ` (${board.mvp.teamName})` : ''} · {board.mvp.points}
+          </p>
+        )}
+        {standalone && board?.configured && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 text-xs font-semibold"
+              onClick={() => {
+                const url = `${window.location.origin}/sports/cricket/watch/${slug}`;
+                void navigator.clipboard.writeText(url).then(
+                () => toast.success(copy.linkCopied),
+                () => toast.error(copy.linkFailed),
+                );
+              }}
+            >
+              <Link2 className="size-3.5" />
+              {copy.watchLink}
+            </button>
+            <Link
+              href={`/sports/cricket/card/${slug}`}
+              className="inline-flex h-8 items-center rounded-lg bg-[var(--color-accent)] px-2.5 text-xs font-semibold text-[var(--color-accent-fg)]"
+            >
+              {board.innings.some((inn) => inn.status === 'COMPLETED') ? copy.shareResult : copy.scoreCard}
+            </Link>
+          </div>
+        )}
       </div>
 
       {board?.toss && (
@@ -800,6 +978,58 @@ export function CricketScoreboardPanel(props: Props) {
 
       {error && (
         <p className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-700">{error}</p>
+      )}
+
+      {canEdit && board?.configured && (
+        <div id="cricket-setup" className="space-y-2">
+          <button
+            type="button"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${
+              fixOpen
+                ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
+                : 'border-[var(--color-line)] bg-[var(--color-surface)]'
+            }`}
+            aria-expanded={fixOpen}
+            onClick={() => {
+              setFixOpen((open) => !open);
+              setDock(null);
+            }}
+          >
+            <Settings className="size-3.5" />
+            {copy.fixSetup}
+          </button>
+          {fixOpen && (
+            <CricketFixPanel
+              copy={copy}
+              maxOvers={board.maxOvers}
+              maxOversPerBowler={board.maxOversPerBowler}
+              maxBowlersAtLimit={board.maxBowlersAtLimit}
+              innings={board.innings}
+              rosterFor={rosterFor}
+              extrasFor={extrasFor}
+              strikeRotationMode={board.strikeRotationMode ?? 'AUTO'}
+              onStrike={async (mode) => {
+                try {
+                  const data = await api<CricketScoreboard>(
+                    `${apiBase}/strike`,
+                    apiOpts('POST', { strikeRotationMode: mode }),
+                  );
+                  qc.setQueryData(boardKey, data);
+                  setError('');
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : 'Could not change strike');
+                  throw e;
+                }
+              }}
+              onLimits={(body) => fixLimitsMut.mutateAsync(body)}
+              onCrease={(body) => batsmenMut.mutateAsync(body)}
+              onRename={(body) => fixNameMut.mutateAsync(body)}
+              onReplace={(body) => fixReplaceMut.mutateAsync(body)}
+              onSubstitute={(body) => subMut.mutateAsync(body)}
+              onReassign={(body) => fixBallMut.mutateAsync(body)}
+            />
+          )}
+        </div>
       )}
 
       {needsSquads && (
@@ -876,7 +1106,32 @@ export function CricketScoreboardPanel(props: Props) {
         </section>
       )}
 
-      {canEdit && !activeInnings && !superOverPending && board?.followOn?.available && (
+      {canEdit && board?.resultPending && !superOverPending && (
+        <section className="gaming-card rounded-xl p-5 space-y-3">
+          <h3 className="font-display font-bold">{copy.inningsChoice}</h3>
+          <div className="flex flex-wrap gap-2">
+            {board.format === 'TEST' && board.inningsCount < 4 && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={continueMut.isPending || settleMut.isPending}
+                onClick={() => continueMut.mutate()}
+              >
+                {copy.anotherInnings}
+              </Button>
+            )}
+            <Button
+              type="button"
+              disabled={settleMut.isPending || continueMut.isPending}
+              onClick={() => settleMut.mutate()}
+            >
+              {board.format === 'TEST' ? copy.finalizeResult : copy.completeMatch}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {canEdit && !activeInnings && !superOverPending && !board?.resultPending && board?.followOn?.available && (
         <section className="gaming-card rounded-xl border-amber-500/40 p-5 space-y-3">
           <h3 className="font-display font-bold">Follow-on available</h3>
           <p className="text-sm text-[var(--color-muted)]">
@@ -889,9 +1144,42 @@ export function CricketScoreboardPanel(props: Props) {
         </section>
       )}
 
-      {canEdit && !activeInnings && !superOverPending && (
+      {canEdit && matchDone && (
+        <section className="gaming-card rounded-xl p-5 space-y-3">
+          <h3 className="font-display font-bold">
+            {board?.matchSummary.result
+              ? localizeCricketResult(copy, board.matchSummary.result)
+              : copy.completeMatch}
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                if (standalone && board?.eventId) {
+                  router.push(`/sports/cricket/events/${board.eventId}?new=1`);
+                  return;
+                }
+                router.push('/sports/cricket/events');
+              }}
+            >
+              {copy.newMatch}
+            </Button>
+            {standalone && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => router.push(`/sports/cricket/card/${slug}`)}
+              >
+                {copy.finishBoard}
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {canEdit && !matchDone && !activeInnings && !superOverPending && !board?.resultPending && (
         <section className="gaming-card rounded-xl p-5 space-y-4">
-          <h3 className="font-display font-bold">Start innings</h3>
+          <h3 className="font-display font-bold">{copy.startInnings}</h3>
           {!board?.configured && (
             <>
               <p className="text-sm text-[var(--color-muted)]">
@@ -1035,7 +1323,7 @@ export function CricketScoreboardPanel(props: Props) {
               </div>
             )}
             <div>
-              <Label>Striker</Label>
+              <Label>{copy.striker}</Label>
               <select
                 className="mt-1 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2"
                 value={strikerId}
@@ -1053,7 +1341,7 @@ export function CricketScoreboardPanel(props: Props) {
               </select>
             </div>
             <div>
-              <Label>Non-striker</Label>
+              <Label>{copy.nonStriker}</Label>
               <select
                 className="mt-1 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2"
                 value={nonStrikerId}
@@ -1136,12 +1424,12 @@ export function CricketScoreboardPanel(props: Props) {
               needsToss
             }
           >
-            {needsToss ? 'Record toss first' : 'Start innings'}
+            {needsToss ? copy.recordTossFirst : copy.startInnings}
           </Button>
         </section>
       )}
 
-      {board?.configured && standalone && canEdit && !activeInnings && board.innings.length > 0 && (
+      {board?.configured && standalone && canEdit && !activeInnings && !board.resultPending && board.innings.length > 0 && (
         <section className="gaming-card rounded-xl p-5">
           <h3 className="font-display font-bold">Scoring options</h3>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
@@ -1182,7 +1470,7 @@ export function CricketScoreboardPanel(props: Props) {
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label>Striker</Label>
+              <Label>{copy.striker}</Label>
               <select
                 className="mt-1 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2"
                 value={strikerId}
@@ -1202,7 +1490,7 @@ export function CricketScoreboardPanel(props: Props) {
               </select>
             </div>
             <div>
-              <Label>Non-striker</Label>
+              <Label>{copy.nonStriker}</Label>
               <select
                 className="mt-1 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2"
                 value={nonStrikerId}
@@ -1239,7 +1527,7 @@ export function CricketScoreboardPanel(props: Props) {
             onClick={() => superOverMut.mutate()}
             disabled={superOverMut.isPending || !strikerId || !nonStrikerId || !bowlerId}
           >
-            Start Super Over
+            {copy.startSuperOver}
           </Button>
         </section>
       )}
@@ -1250,9 +1538,9 @@ export function CricketScoreboardPanel(props: Props) {
             <p className={`rounded-xl border px-3 py-2 text-xs font-semibold ${needsNewBatsman ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-100' : 'border-sky-500/40 bg-sky-500/10 text-sky-900 dark:text-sky-100'}`}>
               {needsNewBatsman
                 ? needsStriker
-                  ? 'Pick who faces the next ball'
-                  : 'Pick the incoming batsman'
-                : 'Over complete — pick the next bowler'}
+                  ? copy.pickFacing
+                  : copy.pickIncoming
+                : copy.overComplete}
               <span className="ml-1 font-normal">
                 * {playerName(activeInnings.strikerId) ?? '—'}
                 {!lastManStanding && ` · ${playerName(activeInnings.nonStrikerId) ?? '—'}`}
@@ -1267,9 +1555,9 @@ export function CricketScoreboardPanel(props: Props) {
                   className={setSelect}
                   value={newBatsmanId}
                   onChange={(e) => setNewBatsmanId(e.target.value)}
-                  aria-label={needsStriker ? 'Striker' : 'Incoming batsman'}
+                  aria-label={needsStriker ? copy.striker : copy.incoming}
                 >
-                  <option value="">{needsStriker ? 'Striker…' : 'Incoming batsman…'}</option>
+                  <option value="">{needsStriker ? copy.strikerPick : copy.incoming}</option>
                   {availableBatsmen.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
@@ -1282,7 +1570,7 @@ export function CricketScoreboardPanel(props: Props) {
                 onClick={confirmNewBatsman}
                 disabled={!newBatsmanId || batsmenMut.isPending}
               >
-                Set
+                {copy.set}
               </button>
             </div>
           )}
@@ -1322,6 +1610,15 @@ export function CricketScoreboardPanel(props: Props) {
             )}
             <button
               type="button"
+              className={`${iconBtn} ${fixOpen ? 'border-[var(--color-accent)] text-[var(--color-accent)]' : ''}`}
+              aria-label={copy.fixSetup}
+              title={copy.fixSetup}
+              onClick={showFix}
+            >
+              <Settings className="size-4" />
+            </button>
+            <button
+              type="button"
               className={`${iconBtn} ${dock === 'dls' ? 'border-[var(--color-accent)] text-[var(--color-accent)]' : ''}`}
               aria-label="Rain, DLS"
               title="Rain — DLS"
@@ -1357,10 +1654,10 @@ export function CricketScoreboardPanel(props: Props) {
           <div className="grid grid-cols-6 gap-1.5">
             {(
               [
-                ['WIDE', 'Wd'],
-                ['NO_BALL', 'Nb'],
-                ['BYE', 'Bye'],
-                ['LEG_BYE', 'Lb'],
+                ['WIDE', copy.wide],
+                ['NO_BALL', copy.noBall],
+                ['BYE', copy.bye],
+                ['LEG_BYE', copy.legBye],
               ] as const
             ).map(([kind, label]) => (
               <button
@@ -1379,13 +1676,13 @@ export function CricketScoreboardPanel(props: Props) {
               onClick={openWicket}
               disabled={!canRecordBall}
             >
-              Wkt
+              {copy.wicket}
             </button>
             <button
               type="button"
               className={padBtn}
-              aria-label="Undo last ball"
-              title="Undo"
+              aria-label={copy.undoLast}
+              title={copy.undo}
               onClick={() => undoMut.mutate()}
               disabled={undoMut.isPending}
             >
@@ -1399,9 +1696,9 @@ export function CricketScoreboardPanel(props: Props) {
                 className={setSelect}
                 value={newBowlerId}
                 onChange={(e) => setNewBowlerId(e.target.value)}
-                aria-label={needsBowlerChange ? 'Next bowler' : 'Change bowler'}
+                aria-label={needsBowlerChange ? copy.nextBowler : copy.changeBowler}
               >
-                <option value="">{needsBowlerChange ? 'Next bowler…' : 'Change bowler…'}</option>
+                <option value="">{needsBowlerChange ? copy.nextBowler : copy.changeBowler}</option>
                 {bowlerOptions(
                   activeBowlingRoster,
                   activeInnings.lastOverBowlerId,
@@ -1420,7 +1717,7 @@ export function CricketScoreboardPanel(props: Props) {
               onClick={() => bowlerMut.mutate()}
               disabled={!newBowlerId || bowlerMut.isPending}
             >
-              Set
+              {copy.set}
             </button>
           </div>
 
@@ -1447,25 +1744,25 @@ export function CricketScoreboardPanel(props: Props) {
               <select
                 className={scoreField}
                 value={wicketType}
-                aria-label="Dismissal"
+                aria-label={copy.dismissal}
                 onChange={(e) => setWicketType(e.target.value as CricketWicketType)}
               >
                 {['BOWLED', 'CAUGHT', 'LBW', 'RUN_OUT', 'STUMPED', 'HIT_WICKET', 'RETIRED', 'RETIRED_HURT', 'OBSTRUCTING', 'TIMED_OUT', 'OTHER'].map(
                   (w) => (
-                    <option key={w} value={w}>{w.replaceAll('_', ' ')}</option>
+                    <option key={w} value={w}>{wicketLabel(copy, w)}</option>
                   ),
                 )}
               </select>
               <select
                 className={scoreField}
                 value={dismissedId}
-                aria-label="Who got dismissed"
+                aria-label={copy.whoOut}
                 onChange={(e) => {
                   setDismissedId(e.target.value);
                   setNewBatsmanId('');
                 }}
               >
-                <option value="">Who is out…</option>
+                <option value="">{copy.whoOut}</option>
                 {creaseBatsmen.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
@@ -1529,10 +1826,10 @@ export function CricketScoreboardPanel(props: Props) {
           {dock === 'more' && (
             <div className="flex flex-wrap gap-1.5">
               <button type="button" className={`${padBtn} px-3`} onClick={() => endMut.mutate('MANUAL')} disabled={endMut.isPending}>
-                End innings
+                {copy.endInnings}
               </button>
               <button type="button" className={`${padBtn} px-3`} onClick={() => declareMut.mutate()} disabled={declareMut.isPending}>
-                Declare
+                {copy.declare}
               </button>
               {!standalone && match?.status !== 'COMPLETED' && (
                 <>
@@ -1540,25 +1837,25 @@ export function CricketScoreboardPanel(props: Props) {
                     type="button"
                     className={`${padBtn} px-3 text-amber-700`}
                     onClick={() => {
-                      if (confirm('Mark as no result? Both teams get 1 point (league).')) {
+                      if (confirm(copy.noResultConfirm)) {
                         abandonMut.mutate('NO_RESULT');
                       }
                     }}
                     disabled={abandonMut.isPending}
                   >
-                    No result
+                    {copy.noResult}
                   </button>
                   <button
                     type="button"
                     className={`${padBtn} px-3 text-red-700`}
                     onClick={() => {
-                      if (confirm('Abandon match? Counts as no result in standings.')) {
+                      if (confirm(copy.abandonConfirm)) {
                         abandonMut.mutate('ABANDONED');
                       }
                     }}
                     disabled={abandonMut.isPending}
                   >
-                    Abandon
+                    {copy.abandon}
                   </button>
                 </>
               )}
@@ -1567,16 +1864,18 @@ export function CricketScoreboardPanel(props: Props) {
         </section>
       )}
 
-      {board?.innings.map((inn) => (
+      {board?.innings.map((inn) => {
+        const ended = endReasonLabel(copy, inn.endReason);
+        return (
         <section key={inn.id} className="gaming-card space-y-2 rounded-2xl p-3">
           <h3 className="font-display text-sm font-bold">
-            Inn {inn.inningsNumber} · {inn.battingTeamName}{' '}
+            {inn.isSuperOver ? copy.superOver : `${copy.innings} ${inn.inningsNumber}`} · {inn.battingTeamName}{' '}
             <span className="font-mono text-[var(--color-accent)]">
               {inn.runs}/{inn.wickets} ({inn.oversDisplay})
             </span>
             <span className="ml-1 text-xs font-normal text-[var(--color-muted)]">
               RR {inn.runRate}
-              {inn.endReason && ` · ${inn.endReason.replaceAll('_', ' ')}`}
+              {ended && ` · ${ended}`}
             </span>
           </h3>
 
@@ -1584,45 +1883,66 @@ export function CricketScoreboardPanel(props: Props) {
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
-                  <th className="py-1 pr-2">Batsman</th>
-                  <th className="px-1 py-1">R</th>
-                  <th className="px-1 py-1">B</th>
-                  <th className="hidden px-1 py-1 sm:table-cell">4s</th>
-                  <th className="hidden px-1 py-1 sm:table-cell">6s</th>
-                  <th className="hidden px-1 py-1 md:table-cell">SR</th>
-                  <th className="hidden px-1 py-1 md:table-cell">Pts</th>
+                  <th className="py-1 pr-2">{copy.batsman}</th>
+                  <th className="px-1 py-1">{copy.runs}</th>
+                  <th className="px-1 py-1">{copy.balls}</th>
+                  <th className="hidden px-1 py-1 sm:table-cell">{copy.fours}</th>
+                  <th className="hidden px-1 py-1 sm:table-cell">{copy.sixes}</th>
+                  <th className="hidden px-1 py-1 md:table-cell">{copy.strikeRate}</th>
+                  <th className="hidden px-1 py-1 md:table-cell">{copy.pts}</th>
                 </tr>
               </thead>
               <tbody>
-                {inn.batting.map((b) => (
-                  <tr key={b.playerId} className="border-b border-[var(--color-line)]/50">
+                {[...inn.batting.map((b) => ({ kind: 'bat' as const, row: b })), ...rosterFor(inn.battingTeamId)
+                  .filter((player) => !inn.batting.some((row) => row.playerId === player.id))
+                  .map((player) => ({ kind: 'wait' as const, player }))].map((item) => item.kind === 'bat' ? (
+                  <tr key={item.row.playerId} className="border-b border-[var(--color-line)]/50">
                     <td className="py-1 pr-2">
-                      {b.playerName}
-                      {(board?.homeRoster?.some((p) => p.id === b.playerId && p.captain) ||
-                        board?.awayRoster?.some((p) => p.id === b.playerId && p.captain)) && (
+                      {item.row.playerName}
+                      {(board?.homeRoster?.some((p) => p.id === item.row.playerId && p.captain) ||
+                        board?.awayRoster?.some((p) => p.id === item.row.playerId && p.captain)) && (
                         <span className="ml-1 text-[10px] font-bold text-[var(--color-accent)]">C</span>
                       )}
-                      {b.isGoldenDuck && (
-                        <span className="ml-1 rounded bg-red-500/20 px-1 text-[10px] text-red-700">gd</span>
+                      {item.row.isGoldenDuck && (
+                        <span className="ml-1 rounded bg-red-500/20 px-1 text-[10px] text-red-700">{copy.goldenDuck}</span>
                       )}
-                      {b.isDuck && !b.isGoldenDuck && (
-                        <span className="ml-1 rounded bg-amber-500/20 px-1 text-[10px] text-amber-800">duck</span>
+                      {item.row.isDuck && !item.row.isGoldenDuck && (
+                        <span className="ml-1 rounded bg-amber-500/20 px-1 text-[10px] text-amber-800">{copy.duck}</span>
                       )}
-                      {b.isOut && b.dismissal && (
-                        <span className="block text-[10px] text-[var(--color-muted)]">{b.dismissal}</span>
+                      {item.row.isOut && item.row.dismissal && (
+                        <span className="block text-[10px] text-[var(--color-muted)]">{localizeDismissal(copy, item.row.dismissal)}</span>
                       )}
-                      {!b.isOut && (
+                      {!item.row.isOut && (
                         <span className="text-[10px] text-[var(--color-accent)]">
-                          {b.playerId === inn.strikerId ? ' not out *' : ' not out'}
+                          {item.row.playerId === inn.strikerId ? ` ${copy.notOutStar}` : ` ${copy.notOut}`}
                         </span>
                       )}
                     </td>
-                    <td className="px-1 py-1 font-mono">{b.runs}</td>
-                    <td className="px-1 py-1 font-mono">{b.balls}</td>
-                    <td className="hidden px-1 py-1 font-mono sm:table-cell">{b.fours}</td>
-                    <td className="hidden px-1 py-1 font-mono sm:table-cell">{b.sixes}</td>
-                    <td className="hidden px-1 py-1 font-mono md:table-cell">{b.strikeRate}</td>
-                    <td className="hidden px-1 py-1 font-mono md:table-cell">{b.points}</td>
+                    <td className="px-1 py-1 font-mono">{item.row.runs}</td>
+                    <td className="px-1 py-1 font-mono">{item.row.balls}</td>
+                    <td className="hidden px-1 py-1 font-mono sm:table-cell">{item.row.fours}</td>
+                    <td className="hidden px-1 py-1 font-mono sm:table-cell">{item.row.sixes}</td>
+                    <td className="hidden px-1 py-1 font-mono md:table-cell">{item.row.strikeRate}</td>
+                    <td className="hidden px-1 py-1 font-mono md:table-cell">{item.row.points}</td>
+                  </tr>
+                ) : (
+                  <tr key={item.player.id} className="border-b border-[var(--color-line)]/50 text-[var(--color-muted)]">
+                    <td className="py-1 pr-2">
+                      {item.player.name}
+                      {item.player.substitute !== true && (board?.homeRoster?.some((p) => p.id === item.player.id && p.captain) ||
+                        board?.awayRoster?.some((p) => p.id === item.player.id && p.captain)) && (
+                        <span className="ml-1 text-[10px] font-bold text-[var(--color-accent)]">C</span>
+                      )}
+                      <span className="block text-[10px]">
+                        {inn.status === 'COMPLETED' ? copy.didNotBat : copy.yetToBat}
+                      </span>
+                    </td>
+                    <td className="px-1 py-1 font-mono">—</td>
+                    <td className="px-1 py-1 font-mono">—</td>
+                    <td className="hidden px-1 py-1 font-mono sm:table-cell">—</td>
+                    <td className="hidden px-1 py-1 font-mono sm:table-cell">—</td>
+                    <td className="hidden px-1 py-1 font-mono md:table-cell">—</td>
+                    <td className="hidden px-1 py-1 font-mono md:table-cell">—</td>
                   </tr>
                 ))}
               </tbody>
@@ -1633,12 +1953,12 @@ export function CricketScoreboardPanel(props: Props) {
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
-                  <th className="py-1 pr-2">Bowler</th>
-                  <th className="px-1 py-1">O</th>
-                  <th className="px-1 py-1">R</th>
-                  <th className="px-1 py-1">W</th>
-                  <th className="hidden px-1 py-1 sm:table-cell">Econ</th>
-                  <th className="hidden px-1 py-1 md:table-cell">Pts</th>
+                  <th className="py-1 pr-2">{copy.bowler}</th>
+                  <th className="px-1 py-1">{copy.overs}</th>
+                  <th className="px-1 py-1">{copy.runs}</th>
+                  <th className="px-1 py-1">{copy.wickets}</th>
+                  <th className="hidden px-1 py-1 sm:table-cell">{copy.economy}</th>
+                  <th className="hidden px-1 py-1 md:table-cell">{copy.pts}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1652,13 +1972,30 @@ export function CricketScoreboardPanel(props: Props) {
                     <td className="hidden px-1 py-1 font-mono md:table-cell">{b.points}</td>
                   </tr>
                 ))}
+                {rosterFor(inn.bowlingTeamId)
+                  .filter((player) => !inn.bowling.some((row) => row.playerId === player.id))
+                  .map((player) => (
+                    <tr key={player.id} className="border-b border-[var(--color-line)]/50 text-[var(--color-muted)]">
+                      <td className="py-1 pr-2">
+                        {player.name}
+                        <span className="block text-[10px]">
+                          {inn.status === 'COMPLETED' ? copy.didNotBowl : copy.yetToBowl}
+                        </span>
+                      </td>
+                      <td className="px-1 py-1 font-mono">—</td>
+                      <td className="px-1 py-1 font-mono">—</td>
+                      <td className="px-1 py-1 font-mono">—</td>
+                      <td className="hidden px-1 py-1 font-mono sm:table-cell">—</td>
+                      <td className="hidden px-1 py-1 font-mono md:table-cell">—</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
 
           {inn.fallOfWickets.length > 0 && (
             <div>
-              <p className="text-xs uppercase text-[var(--color-muted)]">Fall of wickets</p>
+              <p className="text-xs uppercase text-[var(--color-muted)]">{copy.fallOfWickets}</p>
               <p className="mt-1 text-sm">
                 {inn.fallOfWickets.map((f) => (
                   <span key={f.wicket} className="mr-3">
@@ -1671,14 +2008,15 @@ export function CricketScoreboardPanel(props: Props) {
 
           {inn.recentBalls.length > 0 && (
             <div>
-              <p className="text-xs uppercase text-[var(--color-muted)]">Recent balls</p>
+              <p className="text-xs uppercase text-[var(--color-muted)]">{copy.recentBalls}</p>
               <p className="mt-1 font-mono text-sm">
                 {inn.recentBalls.map((b) => b.display).join(' · ')}
               </p>
             </div>
           )}
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

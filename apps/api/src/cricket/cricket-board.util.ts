@@ -86,9 +86,84 @@ type CricketRow = {
   awayRoster?: unknown;
   homePoints: number | null;
   awayPoints: number | null;
+  resultSettled?: boolean;
   superOverPending?: boolean;
   innings: InningsRow[];
 };
+
+function cricketMargin(
+  regular: CricketInningsView[],
+): { text: string; winnerId: string } | null {
+  const ordered = regular
+    .filter((inn) => inn.status === 'COMPLETED')
+    .sort((a, b) => a.inningsNumber - b.inningsNumber);
+  if (ordered.length < 2) return null;
+  const chase =
+    [...ordered].reverse().find((inn) => inn.targetRuns != null) ??
+    ordered[ordered.length - 1];
+  const chaseId = chase.battingTeamId;
+  const defendId = chase.bowlingTeamId;
+  const chaseRuns = aggregateTeamRuns(ordered, chaseId);
+  const defendRuns = aggregateTeamRuns(ordered, defendId);
+  if (chaseRuns === defendRuns) return null;
+  if (chaseRuns > defendRuns) {
+    const left = chase.maxWicketsForInnings - chase.wickets;
+    if (left > 0) {
+      const word = left === 1 ? 'wicket' : 'wickets';
+      return {
+        text: `${chase.battingTeamName} won by ${left} ${word}`,
+        winnerId: chaseId,
+      };
+    }
+    const diff = chaseRuns - defendRuns;
+    const word = diff === 1 ? 'run' : 'runs';
+    return {
+      text: `${chase.battingTeamName} won by ${diff} ${word}`,
+      winnerId: chaseId,
+    };
+  }
+  const diff = defendRuns - chaseRuns;
+  const word = diff === 1 ? 'run' : 'runs';
+  return {
+    text: `${chase.bowlingTeamName} won by ${diff} ${word}`,
+    winnerId: defendId,
+  };
+}
+
+function pickMatchMvp(innings: CricketInningsView[]): CricketScoreboard['mvp'] {
+  const totals = new Map<string, NonNullable<CricketScoreboard['mvp']>>();
+  for (const inn of innings) {
+    if (inn.isSuperOver) continue;
+    for (const bat of inn.batting) {
+      const key = `${inn.battingTeamId}|${bat.playerId}`;
+      const cur = totals.get(key) ?? {
+        playerId: bat.playerId,
+        playerName: bat.playerName,
+        teamName: inn.battingTeamName,
+        points: 0,
+      };
+      cur.points += bat.points;
+      totals.set(key, cur);
+    }
+    for (const bowl of inn.bowling) {
+      const key = `${inn.bowlingTeamId}|${bowl.playerId}`;
+      const cur = totals.get(key) ?? {
+        playerId: bowl.playerId,
+        playerName: bowl.playerName,
+        teamName: inn.bowlingTeamName,
+        points: 0,
+      };
+      cur.points += bowl.points;
+      totals.set(key, cur);
+    }
+  }
+  let best: CricketScoreboard['mvp'] = null;
+  for (const row of totals.values()) {
+    if (row.points <= 0) continue;
+    if (!best || row.points > best.points) best = row;
+  }
+  return best;
+}
 
 export function formatDismissal(
   ball: {
@@ -192,17 +267,20 @@ export function buildInningsView(
 
     if (ball.dismissedPlayerId && (ball.isWicket || ball.wicketType === 'RETIRED_HURT')) {
       const counts = dismissalCountsAsWicket(ball.wicketType, ball.isWicket);
-      const dismissed = battingStats.get(ball.dismissedPlayerId) ?? {
-        runs: 0,
-        balls: 0,
-        fours: 0,
-        sixes: 0,
-        isOut: false,
-        dismissal: null,
-      };
+      const sameBatter = ball.dismissedPlayerId === ball.batsmanId;
+      const dismissed = sameBatter
+        ? bat
+        : (battingStats.get(ball.dismissedPlayerId) ?? {
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            isOut: false,
+            dismissal: null,
+          });
       dismissed.isOut = counts;
       dismissed.dismissal = formatDismissal(ball, playerMap);
-      battingStats.set(ball.dismissedPlayerId, dismissed);
+      if (!sameBatter) battingStats.set(ball.dismissedPlayerId, dismissed);
 
       if (counts) {
         wicketCount += 1;
@@ -305,6 +383,8 @@ export function buildInningsView(
     totalRuns: b.totalRuns,
     isWicket: b.isWicket,
     commentary: b.commentary,
+    batsmanId: b.batsmanId,
+    bowlerId: b.bowlerId,
     batsmanName: playerMap.get(b.batsmanId) ?? 'Unknown',
     bowlerName: playerMap.get(b.bowlerId) ?? 'Unknown',
   }));
@@ -355,6 +435,7 @@ export function buildInningsView(
     fallOfWickets,
     recentBalls: ballEvents.slice(-12).reverse(),
     currentOverBalls: ballEvents.filter((b) => b.overNumber === currentOver),
+    balls: ballEvents,
     maxWicketsForInnings,
     overCompletePending:
       inn.status === 'IN_PROGRESS' &&
@@ -367,6 +448,16 @@ export function buildInningsView(
       ballsPerOver,
     ),
   };
+}
+
+/** Playing side only. Additional players do not add a wicket to the result. */
+export function playingSquadSize(roster: unknown): number | null {
+  if (!Array.isArray(roster) || roster.length === 0) return null;
+  const playing = roster.filter((item) => {
+    if (!item || typeof item !== 'object') return false;
+    return (item as { substitute?: boolean }).substitute !== true;
+  });
+  return (playing.length > 0 ? playing : roster).length;
 }
 
 function rosterSizeForTeam(
@@ -383,7 +474,8 @@ function rosterSizeForTeam(
       teamId === homeKey
         ? (cricket.homeRoster as unknown[] | undefined)
         : (cricket.awayRoster as unknown[] | undefined);
-    if (Array.isArray(roster) && roster.length > 0) return roster.length;
+    const playing = playingSquadSize(roster);
+    if (playing != null && playing > 0) return playing;
   }
   return cricket.maxWickets + 1;
 }
@@ -443,11 +535,36 @@ export function buildScoreboard(
   const homeName = teamMap.get(homeKey) ?? cricket.homeTeamName ?? 'Home';
   const awayName = teamMap.get(awayKey) ?? cricket.awayTeamName ?? 'Away';
 
+  const completedRegular = regularInnings.filter((i) => i.status === 'COMPLETED');
+  const inningsLive = inningsViews.some((i) => i.status === 'IN_PROGRESS');
+  const scheduledDone =
+    !inningsLive &&
+    completedRegular.length >= 2 &&
+    completedRegular.length >= cricket.inningsCount;
+  const settled =
+    !!cricket.resultSettled ||
+    (cricket.homePoints != null && cricket.awayPoints != null);
+  const superLive = superInnings.some((i) => i.status === 'IN_PROGRESS');
+  const superPairDone = !!(
+    superInnings.find((i) => i.battingTeamId === homeKey && i.status === 'COMPLETED') &&
+    superInnings.find((i) => i.battingTeamId === awayKey && i.status === 'COMPLETED')
+  );
+  const resultPending =
+    scheduledDone &&
+    !settled &&
+    !superPairDone &&
+    !(cricket.superOverPending ?? false) &&
+    !superLive;
+  const showFinal =
+    superPairDone ||
+    (scheduledDone && settled) ||
+    (scheduledDone && !!(cricket.superOverPending ?? false) && !superLive);
+
   let result: string | null = null;
   let homePoints = cricket.homePoints;
   let awayPoints = cricket.awayPoints;
 
-  if (homeCompleted && awayCompleted) {
+  if (showFinal && homeCompleted && awayCompleted) {
     const homeSo = superInnings.find((i) => i.battingTeamId === homeKey && i.status === 'COMPLETED');
     const awaySo = superInnings.find((i) => i.battingTeamId === awayKey && i.status === 'COMPLETED');
 
@@ -469,16 +586,20 @@ export function buildScoreboard(
         : cricket.inningsCount >= 4
           ? 'Match drawn'
           : 'Match tied — Super Over required';
-      homePoints ??= computeLeaguePoints('tie');
-      awayPoints ??= computeLeaguePoints('tie');
-    } else if (homeRuns > awayRuns) {
-      result = `${homeName} won by ${homeRuns - awayRuns} runs`;
-      homePoints ??= computeLeaguePoints('win');
-      awayPoints ??= computeLeaguePoints('loss');
+      if (settled) {
+        homePoints ??= computeLeaguePoints('tie');
+        awayPoints ??= computeLeaguePoints('tie');
+      }
     } else {
-      result = `${awayName} won by ${awayRuns - homeRuns} runs`;
-      homePoints ??= computeLeaguePoints('loss');
-      awayPoints ??= computeLeaguePoints('win');
+      const margin = cricketMargin(regularInnings);
+      if (margin) {
+        result = margin.text;
+        if (settled) {
+          const homeWon = margin.winnerId === homeKey;
+          homePoints ??= computeLeaguePoints(homeWon ? 'win' : 'loss');
+          awayPoints ??= computeLeaguePoints(homeWon ? 'loss' : 'win');
+        }
+      }
     }
   } else if (chasing?.status === 'IN_PROGRESS' && chasing.targetRuns != null) {
     const need = chasing.targetRuns - chasing.runs;
@@ -525,6 +646,8 @@ export function buildScoreboard(
     powerplay,
     strikeRotationMode: (cricket.strikeRotationMode ?? 'AUTO') as CricketScoreboard['strikeRotationMode'],
     superOverPending: cricket.superOverPending ?? false,
+    resultPending,
+    mvp: pickMatchMvp(inningsViews),
     homeTeamName: cricket.homeTeamName,
     awayTeamName: cricket.awayTeamName,
     innings: inningsViews,
@@ -571,6 +694,8 @@ export function emptyScoreboard(
     powerplay: null,
     strikeRotationMode: 'AUTO',
     superOverPending: false,
+    resultPending: false,
+    mvp: null,
     homeTeamName: cricket.homeTeamName ?? null,
     awayTeamName: cricket.awayTeamName ?? null,
     innings: [],

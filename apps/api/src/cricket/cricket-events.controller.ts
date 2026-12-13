@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -20,6 +21,10 @@ import { CricketService } from './cricket.service';
 
 const eventNameSchema = z.object({
   name: z.string().trim().min(1).max(60),
+});
+const squadPlayerSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(80),
 });
 
 @ApiTags('cricket-events')
@@ -58,6 +63,24 @@ export class CricketEventsController {
   @Delete(':id')
   remove(@CurrentUser() user: { id: string }, @Param('id') id: string) {
     return this.cricket.removeEvent(user.id, id);
+  }
+
+  @Post(':id/players/remove')
+  removePlayer(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(z.object({ name: z.string().trim().min(1).max(80) }))) body: { name: string },
+  ) {
+    return this.cricket.removeSquadPlayer(user.id, id, body.name);
+  }
+
+  @Patch(':id/players')
+  renamePlayer(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(squadPlayerSchema)) body: { id: string; name: string },
+  ) {
+    return this.cricket.renameSquadPlayer(user.id, id, body.id, body.name);
   }
 
   @Post(':id/start')

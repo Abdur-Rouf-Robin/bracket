@@ -3,6 +3,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { useCricketCopy } from '@/lib/cricket-copy';
 
 export type CoinSide = 'HEADS' | 'TAILS';
 export type TossDecision = 'BAT' | 'BOWL';
@@ -53,6 +54,8 @@ export function CricketCoinToss({
   saving = false,
   recorded,
 }: Props) {
+  const copy = useCricketCopy();
+  const sideWord = (side: CoinSide) => (side === 'HEADS' ? copy.heads : copy.tails);
   const [phase, setPhase] = useState<Phase>(recorded ? 'done' : 'call');
   const [callingSide, setCallingSide] = useState(homeSide);
   const [callingChoice, setCallingChoice] = useState<CoinSide>('HEADS');
@@ -112,13 +115,13 @@ export function CricketCoinToss({
     return (
       <div className="space-y-3 rounded-xl border border-[var(--color-accent)]/30 bg-[var(--color-surface)]/50 p-4">
         <p className="text-center text-sm font-semibold text-[var(--color-ink)]">
-          {recorded.winnerName} won the toss
-          {recorded.coinResult ? ` (${recorded.coinResult})` : ''} and elected to{' '}
-          {recorded.decision === 'BAT' ? 'bat first' : 'bowl first'}.
+          {recorded.winnerName} {copy.wonToss}
+          {recorded.coinResult ? ` (${sideWord(recorded.coinResult)})` : ''}.{' '}
+          {recorded.decision === 'BAT' ? copy.electedBat : copy.electedBowl}.
         </p>
         {recorded.callingName && recorded.callingChoice && (
           <p className="text-center text-xs text-[var(--color-muted)]">
-            {recorded.callingName} called {recorded.callingChoice}
+            {recorded.callingName} {copy.called} {sideWord(recorded.callingChoice)}
           </p>
         )}
       </div>
@@ -146,27 +149,27 @@ export function CricketCoinToss({
             }
           >
             <div className="coin-face coin-heads">
-              <span>HEADS</span>
+              <span>{copy.heads}</span>
             </div>
             <div className="coin-face coin-tails">
-              <span>TAILS</span>
+              <span>{copy.tails}</span>
             </div>
           </div>
         </div>
 
         {phase === 'call' && (
           <p className="text-center text-sm text-[var(--color-muted)]">
-            Choose who calls, then flip the coin
+            {copy.chooseCaller}
           </p>
         )}
         {phase === 'flipping' && (
           <p className="animate-pulse text-center text-sm font-semibold text-[var(--color-accent)]">
-            Flipping…
+            {copy.flipping}
           </p>
         )}
         {(phase === 'result' || phase === 'decision' || phase === 'done') && coinResult && (
           <p className="text-center font-display text-lg font-bold text-[var(--color-ink)]">
-            {coinResult}!
+            {sideWord(coinResult)}!
           </p>
         )}
       </div>
@@ -174,7 +177,7 @@ export function CricketCoinToss({
       {phase === 'call' && (
         <>
           <div>
-            <Label className="text-xs">Who calls?</Label>
+            <Label className="text-xs">{copy.whoCalls}</Label>
             <div className="mt-2 flex gap-2">
               {[homeSide, awaySide].map((side) => {
                 const name = sideName(side, homeSide, homeName, awayName);
@@ -197,7 +200,7 @@ export function CricketCoinToss({
           </div>
 
           <div>
-            <Label className="text-xs">{callingName} calls</Label>
+            <Label className="text-xs">{callingName} {copy.calls}</Label>
             <div className="mt-2 flex gap-2">
               {(['HEADS', 'TAILS'] as const).map((c) => (
                 <button
@@ -210,35 +213,35 @@ export function CricketCoinToss({
                       : 'border border-[var(--color-line)]'
                   }`}
                 >
-                  {c}
+                  {sideWord(c)}
                 </button>
               ))}
             </div>
             <p className="mt-2 text-center text-xs text-[var(--color-muted)]">
               <span className="font-semibold text-[var(--color-ink)]">{callingName}</span>{' '}
-              → {callingChoice} ·{' '}
+              → {sideWord(callingChoice)} ·{' '}
               <span className="font-semibold text-[var(--color-ink)]">{otherName}</span> →{' '}
-              {otherChoice}
+              {sideWord(otherChoice)}
             </p>
           </div>
 
           <Button type="button" className="w-full" onClick={flipCoin}>
-            Flip coin
+            {copy.flipCoin}
           </Button>
         </>
       )}
 
       {phase === 'result' && winnerSide && (
         <p className="animate-in fade-in text-center text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-          {winnerName} won the toss!
+          {winnerName} {copy.wonToss}
         </p>
       )}
 
       {phase === 'decision' && winnerSide && (
         <div className="space-y-3">
           <p className="text-center text-sm text-[var(--color-muted)]">
-            <span className="font-semibold text-[var(--color-ink)]">{winnerName}</span> won
-            the toss — choose bat or bowl
+            <span className="font-semibold text-[var(--color-ink)]">{winnerName}</span>{' '}
+            {copy.chooseBatBowl}
           </p>
           <div className="flex gap-2">
             {(['BAT', 'BOWL'] as const).map((d) => (
@@ -252,7 +255,7 @@ export function CricketCoinToss({
                     : 'border-2 border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10'
                 }`}
               >
-                {d === 'BAT' ? 'Bat first' : 'Bowl first'}
+                {d === 'BAT' ? copy.batFirst : copy.bowlFirst}
               </button>
             ))}
           </div>
@@ -262,15 +265,14 @@ export function CricketCoinToss({
       {phase === 'done' && winnerSide && (
         <div className="space-y-3 text-center">
           <p className="text-sm font-semibold text-[var(--color-ink)]">
-            {winnerName} won the toss ({coinResult}) and elected to{' '}
-            {decision === 'BAT' ? 'bat first' : 'bowl first'}.
+            {winnerName} {copy.wonToss} ({coinResult ? sideWord(coinResult) : ''}). {decision === 'BAT' ? copy.electedBat : copy.electedBowl}.
           </p>
           <p className="text-xs text-[var(--color-muted)]">
-            {callingName} called {callingChoice}
+            {callingName} {copy.called} {sideWord(callingChoice)}
           </p>
           {onSave && (
             <Button type="button" className="w-full" onClick={onSave} disabled={saving}>
-              {saving ? 'Saving…' : 'Confirm toss'}
+              {saving ? copy.saving : copy.confirmToss}
             </Button>
           )}
         </div>

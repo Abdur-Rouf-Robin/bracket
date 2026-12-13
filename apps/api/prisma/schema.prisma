@@ -200,6 +200,11 @@ model User {
   featherEvents FeatherEvent[]
   cricketEvents CricketEvent[]
   ownedCricketMatches CricketMatch[] @relation("OwnedCricketMatches")
+  footballEvents FootballEvent[]
+  ownedFootballMatches FootballMatch[] @relation("OwnedFootballMatches")
+  badmintonEvents BadmintonEvent[]
+  ownedBadmintonMatches BadmintonMatch[] @relation("OwnedBadmintonMatches")
+  ledgerEvents LedgerEvent[]
 
   @@index([role])
   @@index([plan])
@@ -1156,12 +1161,26 @@ model CricketMatch {
   tossDecision       String?
   homePoints    Int?
   awayPoints    Int?
+  resultSettled Boolean          @default(false)
+  eventId       String?
+  event         CricketEvent?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
   innings       CricketInnings[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
   @@index([mode])
   @@index([ownerId])
+  @@index([eventId])
+}
+
+model LiveListing {
+  id        String   @id @default(cuid())
+  kind      String
+  targetId  String
+  createdAt DateTime @default(now())
+
+  @@unique([kind, targetId])
+  @@index([kind])
 }
 
 model CricketEvent {
@@ -1170,6 +1189,8 @@ model CricketEvent {
   owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   name      String
   slug      String?  @unique
+  shareSlug String?  @unique
+  matches   CricketMatch[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1248,9 +1269,10 @@ model FeatherEvent {
   id        String           @id @default(cuid())
   ownerId   String
   owner     User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  name      String
-  sortOrder Int              @default(0)
-  players   FeatherPlayer[]
+  name         String
+  sortOrder    Int              @default(0)
+  boardEventId String?          @unique
+  players      FeatherPlayer[]
   sessions  FeatherSession[]
   costs     FeatherCost[]
   createdAt DateTime         @default(now())
@@ -1317,6 +1339,204 @@ model FeatherCost {
 
   @@unique([eventId, featherNumber])
   @@index([eventId])
+}
+
+model FootballEvent {
+  id        String          @id @default(cuid())
+  ownerId   String
+  owner     User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  slug      String?         @unique
+  shareSlug String?                @unique
+  matches   FootballMatch[]
+  roster    FootballRosterPlayer[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model FootballMatch {
+  id            String         @id @default(cuid())
+  slug          String         @unique
+  title         String
+  ownerId       String?
+  owner         User?          @relation("OwnedFootballMatches", fields: [ownerId], references: [id], onDelete: SetNull)
+  eventId       String?
+  event         FootballEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  editTokenHash String?
+  homeTeamName  String
+  awayTeamName  String
+  status        String         @default("LIVE")
+  actions       FootballAction[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([ownerId])
+  @@index([eventId])
+}
+
+model FootballRosterPlayer {
+  id        String        @id @default(cuid())
+  eventId   String
+  event     FootballEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model FootballAction {
+  id         String        @id @default(cuid())
+  matchId    String
+  match      FootballMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sequence   Int
+  kind       String
+  side       String
+  playerName String?
+  createdAt  DateTime      @default(now())
+
+  @@unique([matchId, sequence])
+  @@index([matchId])
+}
+
+model BadmintonEvent {
+  id        String            @id @default(cuid())
+  ownerId   String
+  owner     User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  slug      String?           @unique
+  shareSlug String?           @unique
+  matches   BadmintonMatch[]
+  roster    BadmintonRosterPlayer[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model BadmintonMatch {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  title         String
+  ownerId       String?
+  owner         User?           @relation("OwnedBadmintonMatches", fields: [ownerId], references: [id], onDelete: SetNull)
+  eventId       String?
+  event         BadmintonEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  editTokenHash String?
+  homeTeamName  String
+  awayTeamName  String
+  status        String          @default("LIVE")
+  actions       BadmintonPoint[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([ownerId])
+  @@index([eventId])
+}
+
+model BadmintonRosterPlayer {
+  id        String         @id @default(cuid())
+  eventId   String
+  event     BadmintonEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model BadmintonPoint {
+  id         String         @id @default(cuid())
+  matchId    String
+  match      BadmintonMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sequence   Int
+  side       String
+  playerName String?
+  createdAt  DateTime       @default(now())
+
+  @@unique([matchId, sequence])
+  @@index([matchId])
+}
+
+enum LedgerSport {
+  CRICKET
+  FOOTBALL
+}
+
+model LedgerEvent {
+  id        String         @id @default(cuid())
+  ownerId   String
+  owner     User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sport     LedgerSport
+  name         String
+  boardEventId String?
+  players      LedgerPlayer[]
+  costs     LedgerCost[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([ownerId, sport, name])
+  @@unique([ownerId, sport, boardEventId])
+  @@index([ownerId, sport])
+}
+
+model LedgerPlayer {
+  id        String            @id @default(cuid())
+  eventId   String
+  event     LedgerEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  deposits  LedgerDeposit[]
+  shares    LedgerCostShare[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model LedgerDeposit {
+  id        String          @id @default(cuid())
+  playerId  String
+  player    LedgerPlayer    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  date      DateTime        @db.Date
+  amount    Decimal         @db.Decimal(12, 2)
+  currency  FeatherCurrency
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([playerId, date])
+}
+
+model LedgerCost {
+  id        String            @id @default(cuid())
+  eventId   String
+  event     LedgerEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  date      DateTime          @db.Date
+  label     String
+  amount    Decimal           @db.Decimal(12, 2)
+  currency  FeatherCurrency
+  shares    LedgerCostShare[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([eventId, date])
+}
+
+model LedgerCostShare {
+  costId   String
+  playerId String
+  share    Decimal      @db.Decimal(12, 2)
+  cost     LedgerCost   @relation(fields: [costId], references: [id], onDelete: Cascade)
+  player   LedgerPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([costId, playerId])
+  @@index([playerId])
 }
 
 model FeatherSessionPlayer {

@@ -17,6 +17,7 @@ type CricketEvent = {
   id: string;
   name: string;
   slug: string | null;
+  matchCount: number;
   homeTeamName: string | null;
   awayTeamName: string | null;
 };
@@ -99,7 +100,7 @@ export default function CricketEventsPage() {
           </form>
         </div>
         <p className="mt-2 text-sm text-[var(--color-muted)]">
-          Name the event, then open it to set teams, captains, and start the scoreboard.
+          Name the series, then add matches. Points and player totals stay on the event.
         </p>
         {error && (
           <p className="mt-3 text-sm text-[var(--color-danger)]">
@@ -113,15 +114,20 @@ export default function CricketEventsPage() {
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {data.map((event) => {
+              const count = event.matchCount ?? (event.slug ? 1 : 0);
               const sides =
                 event.homeTeamName && event.awayTeamName
                   ? `${event.homeTeamName} vs ${event.awayTeamName}`
-                  : 'Not started';
+                  : null;
+              const subtitle =
+                count === 0
+                  ? 'No matches yet'
+                  : `${count} match${count === 1 ? '' : 'es'}${sides ? ` · ${sides}` : ''}`;
               return (
                 <li key={event.id} className="card card-hover flex items-center gap-2 p-3">
                   <Link href={`/sports/cricket/events/${event.id}`} className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{event.name}</p>
-                    <p className="truncate text-xs text-[var(--color-muted)]">{sides}</p>
+                    <p className="truncate text-xs text-[var(--color-muted)]">{subtitle}</p>
                   </Link>
                   <Button
                     type="button"
@@ -132,7 +138,7 @@ export default function CricketEventsPage() {
                     title="Delete"
                     disabled={remove.isPending}
                     onClick={() => {
-                      if (window.confirm(`Remove ${event.name}? The scoreboard for this event is deleted.`)) {
+                      if (window.confirm(`Remove ${event.name}? Every match in this series is deleted.`)) {
                         remove.mutate(event.id);
                       }
                     }}

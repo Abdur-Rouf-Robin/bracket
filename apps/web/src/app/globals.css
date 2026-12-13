@@ -403,6 +403,13 @@ button:disabled,
   backdrop-filter: blur(20px);
 }
 
+.dropdown-panel-top {
+  top: auto;
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: 0.375rem;
+}
+
 .dropdown-group-label {
   padding: 0.5rem 0.625rem 0.25rem;
   font-size: 0.6875rem;

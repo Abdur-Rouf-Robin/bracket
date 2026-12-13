@@ -13,6 +13,11 @@ import {
   cricketSetBatsmenSchema,
   cricketEndInningsSchema,
   cricketSetupSchema,
+  cricketCorrectLimitsSchema,
+  cricketReassignBallSchema,
+  cricketRenameOnBoardSchema,
+  cricketReplaceBatsmanSchema,
+  cricketStrikeModeSchema,
   cricketStartInningsSchema,
   cricketDeclareSchema,
   cricketDlsSchema,
@@ -28,6 +33,11 @@ import {
   type CricketDlsInput,
   type CricketEndInningsInput,
   type CricketSetupInput,
+  type CricketCorrectLimitsInput,
+  type CricketReassignBallInput,
+  type CricketRenameOnBoardInput,
+  type CricketReplaceBatsmanInput,
+  type CricketStrikeModeInput,
   type CricketStartInningsInput,
   type CricketStartSuperOverInput,
   type CricketFollowOnInput,
@@ -59,6 +69,17 @@ export class CricketController {
     @Body(new ZodValidationPipe(cricketSetupSchema)) body: CricketSetupInput,
   ) {
     return this.cricket.setup(matchId, user.id, body);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('strike')
+  setStrikeMode(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: { id: string },
+    @Body(new ZodValidationPipe(cricketStrikeModeSchema)) body: CricketStrikeModeInput,
+  ) {
+    return this.cricket.setStrikeMode(matchId, user.id, body.strikeRotationMode);
   }
 
   @ApiBearerAuth()
@@ -116,6 +137,74 @@ export class CricketController {
     body: CricketSetBatsmenInput,
   ) {
     return this.cricket.setBatsmen(matchId, user.id, body);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('batsmen/replace')
+  replaceBatsman(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: { id: string },
+    @Body(new ZodValidationPipe(cricketReplaceBatsmanSchema))
+    body: CricketReplaceBatsmanInput,
+  ) {
+    return this.cricket.replaceBatsman(matchId, user.id, body);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('correct')
+  correctLimits(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: { id: string },
+    @Body(new ZodValidationPipe(cricketCorrectLimitsSchema))
+    body: CricketCorrectLimitsInput,
+  ) {
+    return this.cricket.correctLimits(matchId, user.id, body);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('balls/reassign')
+  reassignBall(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: { id: string },
+    @Body(new ZodValidationPipe(cricketReassignBallSchema))
+    body: CricketReassignBallInput,
+  ) {
+    return this.cricket.reassignBall(matchId, user.id, body);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('players/rename')
+  renamePlayer(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: { id: string },
+    @Body(new ZodValidationPipe(cricketRenameOnBoardSchema))
+    body: CricketRenameOnBoardInput,
+  ) {
+    return this.cricket.renameOnBoard(matchId, user.id, body);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('result/finalize')
+  settleResult(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.cricket.settleResult(matchId, user.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('result/continue')
+  continueInnings(
+    @Param('matchId') matchId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.cricket.continueInnings(matchId, user.id);
   }
 
   @ApiBearerAuth()

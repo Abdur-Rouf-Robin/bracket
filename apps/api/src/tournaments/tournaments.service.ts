@@ -134,7 +134,9 @@ export class TournamentsService {
       include: this.fullInclude(),
     });
     if (!t) throw new NotFoundException('Tournament not found');
-    if (t.createdById !== userId) throw new ForbiddenException();
+    if (t.createdById !== userId && !(await this.isPlatformAdmin(userId))) {
+      throw new ForbiddenException();
+    }
     return t;
   }
 
@@ -1010,7 +1012,8 @@ export class TournamentsService {
       include: this.fullInclude(),
     });
     if (!t) throw new NotFoundException('Tournament not found');
-    const isOwner = !!(userId && t.createdById === userId);
+    const platformAdmin = !!(userId && (await this.isPlatformAdmin(userId)));
+    const isOwner = !!(userId && t.createdById === userId) || platformAdmin;
     const myAdmin = userId
       ? t.admins?.find((a) => a.userId === userId)
       : undefined;
@@ -1173,8 +1176,56 @@ export class TournamentsService {
       },
     });
     if (!t) throw new NotFoundException('Tournament not found');
-    if (t.createdById !== userId) throw new ForbiddenException();
+    if (t.createdById !== userId && !(await this.isPlatformAdmin(userId))) {
+      throw new ForbiddenException();
+    }
     return t;
+  }
+
+  /** Names that can be copied onto a scoreboard: roster names, or the team name, plus the linked user's profile name. */
+  async importPlayerNames(id: string, userId: string) {
+    await this.requireManage(id, userId);
+    const teams = await this.prisma.team.findMany({
+      where: { tournamentId: id, withdrawn: false },
+      orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        players: { orderBy: { order: 'asc' }, select: { name: true } },
+        registration: { select: { status: true, user: { select: { name: true } } } },
+      },
+    });
+    const accountIds = [
+      ...new Set(teams.map((team) => team.registeredByUserId).filter((value): value is string => !!value)),
+    ];
+    const accounts = accountIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: accountIds } }, select: { id: true, name: true } })
+      : [];
+    const accountName = new Map(accounts.map((account) => [account.id, account.name]));
+    const players: Array<{ name: string; profile: boolean }> = [];
+    const add = (raw: string, profile: boolean) => {
+      const name = raw.trim().replace(/\s+/g, ' ');
+      if (!name || /^Player \d+$/.test(name)) return;
+      const key = name.toLowerCase();
+      const existing = players.find((row) => row.name.toLowerCase() === key);
+      if (existing) {
+        if (profile) existing.profile = true;
+        return;
+      }
+      players.push({ name, profile });
+    };
+    for (const team of teams) {
+      const status = team.registration?.status;
+      if (status === 'REJECTED' || status === 'WITHDRAWN') continue;
+      if (team.players.length) {
+        for (const player of team.players) add(player.name, false);
+      } else {
+        add(team.name, false);
+      }
+      const profileName =
+        team.registration?.user?.name ??
+        (team.registeredByUserId ? accountName.get(team.registeredByUserId) : undefined);
+      if (profileName) add(profileName, true);
+    }
+    return { players };
   }
 
   async requireManage(id: string, userId: string) {
@@ -1185,7 +1236,8 @@ export class TournamentsService {
     if (!t) throw new NotFoundException('Tournament not found');
     const allowed =
       t.createdById === userId ||
-      t.admins.some((a) => a.userId === userId);
+      t.admins.some((a) => a.userId === userId) ||
+      (await this.isPlatformAdmin(userId));
     if (!allowed) throw new ForbiddenException();
     return t;
   }
@@ -1198,9 +1250,19 @@ export class TournamentsService {
     if (!t) throw new NotFoundException('Tournament not found');
     const allowed =
       t.createdById === userId ||
-      t.admins.some((a) => a.userId === userId);
+      t.admins.some((a) => a.userId === userId) ||
+      (await this.isPlatformAdmin(userId));
     if (!allowed) throw new ForbiddenException();
     return t;
+  }
+
+  /** Site admins can edit and delete any tournament from the sport lists. */
+  private async isPlatformAdmin(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    return user?.role === 'ADMIN';
   }
 
   async listBrowsable() {
@@ -1497,7 +1559,9 @@ export class TournamentsService {
     });
     if (!src) throw new NotFoundException('Tournament not found');
     const allowed =
-      src.createdById === userId || src.admins.some((a) => a.userId === userId);
+      src.createdById === userId ||
+      src.admins.some((a) => a.userId === userId) ||
+      (await this.isPlatformAdmin(userId));
     if (!allowed) throw new ForbiddenException();
 
     const name = input.name?.trim() || `${src.name} (copy)`;

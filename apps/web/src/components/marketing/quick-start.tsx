@@ -120,6 +120,7 @@ export function QuickStart({ className }: { className?: string }) {
             value={format}
             onChange={(v) => setFormat((v || 'SINGLE_ELIMINATION') as PreviewFormat)}
             options={PREVIEW_FORMAT_OPTIONS}
+            menuPlacement="top"
           />
         </div>
         <Button type="submit" size="lg" disabled={count < 2} className="gaming-glow">

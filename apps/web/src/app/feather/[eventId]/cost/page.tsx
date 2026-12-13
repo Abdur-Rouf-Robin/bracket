@@ -16,6 +16,7 @@ import { Select } from '@/components/ui/select';
 import { StatCard } from '@/components/ui/stat-card';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { featherCountLine, useBoardCopy } from '@/lib/board-copy';
 import {
   formatDay,
   formatMoney,
@@ -41,6 +42,7 @@ export default function FeatherCostPage() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
   const { token } = useAuth();
+  const copy = useBoardCopy();
   const qc = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [featherNumber, setFeatherNumber] = useState('');
@@ -121,12 +123,12 @@ export default function FeatherCostPage() {
   const columns: Column<FeatherCost>[] = [
     {
       id: 'number',
-      header: 'Feather',
+      header: copy.featherWord,
       cell: (row) => <span className="tabular-nums font-semibold">{row.featherNumber}</span>,
     },
     {
       id: 'cost',
-      header: 'Cost',
+      header: copy.cost,
       align: 'right',
       cell: (row) => (
         <span className="tabular-nums font-semibold">{formatMoney(row.amount, row.currency)}</span>
@@ -185,7 +187,7 @@ export default function FeatherCostPage() {
       <form onSubmit={onSubmit} className="card mt-6 space-y-4 p-4 md:p-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <Label htmlFor="feather-no">Feather number</Label>
+            <Label htmlFor="feather-no">{copy.featherNumber}</Label>
             <Input
               id="feather-no"
               type="number"
@@ -199,7 +201,7 @@ export default function FeatherCostPage() {
             />
           </div>
           <div>
-            <Label htmlFor="feather-cost">Cost</Label>
+            <Label htmlFor="feather-cost">{copy.cost}</Label>
             <Input
               id="feather-cost"
               type="number"
@@ -213,7 +215,7 @@ export default function FeatherCostPage() {
             />
           </div>
           <div>
-            <Label htmlFor="feather-unit">Unit</Label>
+            <Label htmlFor="feather-unit">{copy.unit}</Label>
             <Select
               value={currency}
               onChange={(value) => setCurrency(value as FeatherCurrency)}
@@ -233,7 +235,7 @@ export default function FeatherCostPage() {
         </div>
       </form>
 
-      <h2 className="font-display mb-3 mt-8 text-lg font-bold">Actual cost</h2>
+      <h2 className="font-display mb-3 mt-8 text-lg font-bold">{copy.actualCost}</h2>
       <DataTable
         columns={columns}
         rows={costs.data ?? []}
@@ -274,32 +276,33 @@ function CostSummary({
   const diff = money(collected - actual);
   const even = diff === 0;
   const gain = diff > 0;
+  const copy = useBoardCopy();
 
   const columns: Column<(typeof rows)[number]>[] = [
-    { id: 'date', header: 'Date', cell: (row) => formatDay(row.date) },
+    { id: 'date', header: copy.date, cell: (row) => formatDay(row.date) },
     {
       id: 'feather',
-      header: 'Feather',
+      header: copy.featherWord,
       align: 'right',
       cell: (row) => <span className="tabular-nums">{row.featherNumber}</span>,
     },
     {
       id: 'per',
-      header: 'Per person',
+      header: copy.perPerson,
       align: 'right',
       className: 'whitespace-nowrap',
       cell: (row) => <span className="tabular-nums">{formatMoney(row.perPerson, row.currency)}</span>,
     },
     {
       id: 'count',
-      header: 'Players',
+      header: copy.players,
       align: 'right',
       className: 'whitespace-nowrap',
       cell: (row) => <span className="tabular-nums">{row.players.length}</span>,
     },
     {
       id: 'collected',
-      header: 'Total cost',
+      header: copy.totalCost,
       align: 'right',
       className: 'whitespace-nowrap',
       cell: (row) => (
@@ -308,7 +311,7 @@ function CostSummary({
     },
     {
       id: 'names',
-      header: 'Names',
+      header: copy.namesWord,
       cell: (row) => <DayPlayers players={row.players} />,
     },
   ];
@@ -317,34 +320,34 @@ function CostSummary({
     <section className="mt-10">
       {showHeading && <h2 className="font-display mb-3 text-lg font-bold">{currency}</h2>}
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Actual cost" value={formatMoney(actual, currency)} hint={`${costs.length} feather${costs.length === 1 ? '' : 's'}`} />
-        <StatCard label="Collected from players" value={formatMoney(collected, currency)} hint="Per person × players" />
+        <StatCard label={copy.actualCost} value={formatMoney(actual, currency)} hint={featherCountLine(copy, costs.length)} />
+        <StatCard label={copy.collected} value={formatMoney(collected, currency)} hint={copy.perTimesPlayers} />
         <StatCard
-          label={even ? 'Gain / loss' : gain ? 'Gain' : 'Loss'}
+          label={even ? copy.gainLoss : gain ? copy.gain : copy.loss}
           value={
             <span className={gain ? 'text-[var(--color-ok)]' : even ? '' : 'text-[var(--color-danger)]'}>
               {even ? formatMoney(0, currency) : formatMoney(Math.abs(diff), currency)}
             </span>
           }
-          hint={even ? 'Collected matches the feather cost' : gain ? 'Collected minus actual cost' : 'Actual cost minus collected'}
+          hint={even ? copy.collectedMatches : gain ? copy.collectedMinusActual : copy.actualMinusCollected}
         />
       </div>
 
-      <h3 className="font-display mb-3 mt-8 text-base font-bold">Collected from players</h3>
+      <h3 className="font-display mb-3 mt-8 text-base font-bold">{copy.collected}</h3>
       <DataTable
         columns={columns}
         rows={rows}
         rowKey={(row) => row.id}
-        emptyMessage="No costing yet for this unit. Add days on Add Costing."
+        emptyMessage={copy.noCostingUnit}
       />
       {rows.length > 0 && (
         <p className="mt-3 text-sm text-[var(--color-muted)]">
-          Collected total <span className="font-semibold text-[var(--color-ink)]">{formatMoney(collected, currency)}</span>
+          {copy.collectedTotal} <span className="font-semibold text-[var(--color-ink)]">{formatMoney(collected, currency)}</span>
           {' · '}
-          Actual cost <span className="font-semibold text-[var(--color-ink)]">{formatMoney(actual, currency)}</span>
+          {copy.actualCost} <span className="font-semibold text-[var(--color-ink)]">{formatMoney(actual, currency)}</span>
           {' · '}
           <span className={gain ? 'font-semibold text-[var(--color-ok)]' : even ? 'font-semibold' : 'font-semibold text-[var(--color-danger)]'}>
-            {even ? 'Even' : gain ? `Gain ${formatMoney(diff, currency)}` : `Loss ${formatMoney(Math.abs(diff), currency)}`}
+            {even ? copy.even : gain ? `${copy.gain} ${formatMoney(diff, currency)}` : `${copy.loss} ${formatMoney(Math.abs(diff), currency)}`}
           </span>
         </p>
       )}

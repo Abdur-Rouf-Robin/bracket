@@ -9,12 +9,14 @@ import { FeatherShell } from '@/components/feather/feather-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import { useBoardCopy } from '@/lib/board-copy';
 import { useAuth } from '@/lib/auth';
 import type { FeatherEvent } from '@/lib/feather';
 import { Plus, Trash2 } from 'lucide-react';
 
 export default function FeatherEventsPage() {
   const { token } = useAuth();
+  const copy = useBoardCopy();
   const router = useRouter();
   const qc = useQueryClient();
   const [name, setName] = useState('');
@@ -33,7 +35,7 @@ export default function FeatherEventsPage() {
       }),
     onSuccess: (event) => {
       setName('');
-      toast.success('Event created');
+      toast.success(copy.eventCreated);
       void qc.invalidateQueries({ queryKey: ['feather', 'events'] });
       router.push(`/feather/${event.id}`);
     },
@@ -43,7 +45,7 @@ export default function FeatherEventsPage() {
   const remove = useMutation({
     mutationFn: (id: string) => api(`/feather/events/${id}`, { method: 'DELETE', token }),
     onSuccess: () => {
-      toast.success('Event removed');
+      toast.success(copy.eventRemoved);
       void qc.invalidateQueries({ queryKey: ['feather'] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -59,22 +61,22 @@ export default function FeatherEventsPage() {
   return (
     <FeatherShell>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="font-display mr-auto text-2xl font-bold">Events</h1>
+        <h1 className="font-display mr-auto text-2xl font-bold">{copy.events}</h1>
         <form onSubmit={submit} className="flex items-center gap-2">
           <Input
             id="event-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Event name"
+            placeholder={copy.eventName}
             maxLength={60}
-            aria-label="Event name"
+            aria-label={copy.eventName}
             className="h-9 w-44 sm:w-56"
           />
           <Button
             type="submit"
             size="icon"
-            aria-label="Add event"
-            title="Add event"
+            aria-label={copy.addEvent}
+            title={copy.addEvent}
             disabled={create.isPending || name.trim().length < 1}
           >
             <Plus />
@@ -87,9 +89,9 @@ export default function FeatherEventsPage() {
         </p>
       )}
       {isLoading || !token ? (
-        <p className="mt-4 text-sm text-[var(--color-muted)]">Loading events…</p>
+        <p className="mt-4 text-sm text-[var(--color-muted)]">{copy.loadingEvents}</p>
       ) : data.length === 0 ? (
-        <p className="mt-4 text-sm text-[var(--color-muted)]">No events yet. Type a name and add it.</p>
+        <p className="mt-4 text-sm text-[var(--color-muted)]">{copy.noEvents}</p>
       ) : (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {data.map((event) => {

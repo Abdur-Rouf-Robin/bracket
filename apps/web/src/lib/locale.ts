@@ -9,7 +9,7 @@ const COPY: Record<Locale, Record<string, string>> = {
   en: {
     'nav.create': 'Create',
     'nav.scoreboard': 'Scoreboard',
-    'nav.feather': 'Feather',
+    'nav.feather': 'Costing',
     'nav.find': 'Find',
     'nav.pricing': 'Pricing',
     'nav.help': 'Help',
@@ -25,7 +25,7 @@ const COPY: Record<Locale, Record<string, string>> = {
   es: {
     'nav.create': 'Crear',
     'nav.scoreboard': 'Marcador',
-    'nav.feather': 'Feather',
+    'nav.feather': 'Costing',
     'nav.find': 'Buscar',
     'nav.pricing': 'Precios',
     'nav.help': 'Ayuda',
@@ -40,7 +40,7 @@ const COPY: Record<Locale, Record<string, string>> = {
   fr: {
     'nav.create': 'Créer',
     'nav.scoreboard': 'Tableau',
-    'nav.feather': 'Feather',
+    'nav.feather': 'Costing',
     'nav.find': 'Trouver',
     'nav.pricing': 'Tarifs',
     'nav.help': 'Aide',
@@ -55,7 +55,7 @@ const COPY: Record<Locale, Record<string, string>> = {
   de: {
     'nav.create': 'Erstellen',
     'nav.scoreboard': 'Anzeigetafel',
-    'nav.feather': 'Feather',
+    'nav.feather': 'Costing',
     'nav.find': 'Finden',
     'nav.pricing': 'Preise',
     'nav.help': 'Hilfe',
@@ -70,7 +70,7 @@ const COPY: Record<Locale, Record<string, string>> = {
   pt: {
     'nav.create': 'Criar',
     'nav.scoreboard': 'Placar',
-    'nav.feather': 'Feather',
+    'nav.feather': 'Costing',
     'nav.find': 'Encontrar',
     'nav.pricing': 'Preços',
     'nav.help': 'Ajuda',
@@ -85,7 +85,7 @@ const COPY: Record<Locale, Record<string, string>> = {
   bn: {
     'nav.create': 'তৈরি',
     'nav.scoreboard': 'স্কোরবোর্ড',
-    'nav.feather': 'Feather',
+    'nav.feather': 'খরচ',
     'nav.find': 'খুঁজুন',
     'nav.pricing': 'মূল্য',
     'nav.help': 'সাহায্য',

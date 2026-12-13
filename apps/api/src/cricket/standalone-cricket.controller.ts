@@ -16,6 +16,12 @@ import {
   cricketDlsSchema,
   cricketEndInningsSchema,
   cricketSetupSchema,
+  cricketCorrectLimitsSchema,
+  cricketReassignBallSchema,
+  cricketRenameOnBoardSchema,
+  cricketReplaceBatsmanSchema,
+  cricketStrikeModeSchema,
+  cricketSubstituteSchema,
   cricketStandaloneStartInningsSchema,
   cricketStandaloneTossSchema,
   cricketStartSuperOverSchema,
@@ -29,6 +35,12 @@ import {
   type CricketDlsInput,
   type CricketEndInningsInput,
   type CricketSetupInput,
+  type CricketCorrectLimitsInput,
+  type CricketReassignBallInput,
+  type CricketRenameOnBoardInput,
+  type CricketReplaceBatsmanInput,
+  type CricketStrikeModeInput,
+  type CricketSubstituteInput,
   type CricketStandaloneStartInningsInput,
   type CricketStandaloneTossInput,
   type CricketStartSuperOverInput,
@@ -77,6 +89,15 @@ export class StandaloneCricketController {
     return this.cricket.setupStandalone(slug, token, body);
   }
 
+  @Post(':slug/strike')
+  setStrikeMode(
+    @Param('slug') slug: string,
+    @Headers(EDIT_HEADER) token: string,
+    @Body(new ZodValidationPipe(cricketStrikeModeSchema)) body: CricketStrikeModeInput,
+  ) {
+    return this.cricket.setStandaloneStrikeMode(slug, token, body.strikeRotationMode);
+  }
+
   @Post(':slug/innings/start')
   startInnings(
     @Param('slug') slug: string,
@@ -119,6 +140,65 @@ export class StandaloneCricketController {
     body: CricketSetBatsmenInput,
   ) {
     return this.cricket.setStandaloneBatsmen(slug, token, body);
+  }
+
+  @Post(':slug/batsmen/replace')
+  replaceBatsman(
+    @Param('slug') slug: string,
+    @Headers(EDIT_HEADER) token: string,
+    @Body(new ZodValidationPipe(cricketReplaceBatsmanSchema))
+    body: CricketReplaceBatsmanInput,
+  ) {
+    return this.cricket.replaceStandaloneBatsman(slug, token, body);
+  }
+
+  @Post(':slug/substitute')
+  substitutePlayer(
+    @Param('slug') slug: string,
+    @Headers(EDIT_HEADER) token: string,
+    @Body(new ZodValidationPipe(cricketSubstituteSchema)) body: CricketSubstituteInput,
+  ) {
+    return this.cricket.substituteStandalonePlayer(slug, token, body);
+  }
+
+  @Post(':slug/correct')
+  correctLimits(
+    @Param('slug') slug: string,
+    @Headers(EDIT_HEADER) token: string,
+    @Body(new ZodValidationPipe(cricketCorrectLimitsSchema))
+    body: CricketCorrectLimitsInput,
+  ) {
+    return this.cricket.correctStandaloneLimits(slug, token, body);
+  }
+
+  @Post(':slug/balls/reassign')
+  reassignBall(
+    @Param('slug') slug: string,
+    @Headers(EDIT_HEADER) token: string,
+    @Body(new ZodValidationPipe(cricketReassignBallSchema))
+    body: CricketReassignBallInput,
+  ) {
+    return this.cricket.reassignStandaloneBall(slug, token, body);
+  }
+
+  @Post(':slug/players/rename')
+  renamePlayer(
+    @Param('slug') slug: string,
+    @Headers(EDIT_HEADER) token: string,
+    @Body(new ZodValidationPipe(cricketRenameOnBoardSchema))
+    body: CricketRenameOnBoardInput,
+  ) {
+    return this.cricket.renameStandaloneOnBoard(slug, token, body);
+  }
+
+  @Post(':slug/result/finalize')
+  settle(@Param('slug') slug: string, @Headers(EDIT_HEADER) token: string) {
+    return this.cricket.settleStandalone(slug, token);
+  }
+
+  @Post(':slug/result/continue')
+  continueInnings(@Param('slug') slug: string, @Headers(EDIT_HEADER) token: string) {
+    return this.cricket.continueStandalone(slug, token);
   }
 
   @Post(':slug/swap-strike')

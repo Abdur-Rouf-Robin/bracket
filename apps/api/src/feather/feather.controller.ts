@@ -16,6 +16,8 @@ import { FeatherService } from './feather.service';
 import {
   createEventSchema,
   createPlayerSchema,
+  importPlayersSchema,
+  linkEventSchema,
   depositSchema,
   featherCostSchema,
   sessionSchema,
@@ -34,6 +36,15 @@ export class FeatherController {
   @Get('events')
   events(@CurrentUser() user: { id: string }) {
     return this.feather.listEvents(user.id);
+  }
+
+  @Post('events/link')
+  linkEvent(
+    @CurrentUser() user: { id: string },
+    @Body(new ZodValidationPipe(linkEventSchema))
+    body: { name: string; boardEventId: string; names?: string[] },
+  ) {
+    return this.feather.openForBoard(user.id, body.boardEventId, body.name, body.names ?? []);
   }
 
   @Post('events')
@@ -71,6 +82,15 @@ export class FeatherController {
   @Get('events/:eventId/players')
   players(@CurrentUser() user: { id: string }, @Param('eventId') eventId: string) {
     return this.feather.listPlayers(user.id, eventId);
+  }
+
+  @Post('events/:eventId/players/import')
+  importPlayers(
+    @CurrentUser() user: { id: string },
+    @Param('eventId') eventId: string,
+    @Body(new ZodValidationPipe(importPlayersSchema)) body: { sourceEventId?: string; names?: string[] },
+  ) {
+    return this.feather.importPlayers(user.id, eventId, body.sourceEventId, body.names);
   }
 
   @Post('events/:eventId/players')

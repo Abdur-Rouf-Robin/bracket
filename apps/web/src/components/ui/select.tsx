@@ -13,6 +13,8 @@ type Props = {
   options?: SelectOption[];
   groups?: SelectGroup[];
   className?: string;
+  /** Open above the field when a parent would clip a downward list. */
+  menuPlacement?: 'bottom' | 'top';
 };
 
 function flatten(groups?: SelectGroup[], options?: SelectOption[]) {
@@ -27,6 +29,7 @@ export function Select({
   options,
   groups,
   className,
+  menuPlacement = 'bottom',
 }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -80,7 +83,11 @@ export function Select({
       </button>
 
       {open && (
-        <div id={listId} role="listbox" className="dropdown-panel">
+        <div
+          id={listId}
+          role="listbox"
+          className={cn('dropdown-panel', menuPlacement === 'top' && 'dropdown-panel-top')}
+        >
           {!selected && (
             <button
               type="button"

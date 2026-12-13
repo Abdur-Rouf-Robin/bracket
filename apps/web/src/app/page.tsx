@@ -14,6 +14,7 @@ import {
   FormatGrid,
   HomeFaq,
   HowItWorks,
+  LiveMatches,
   LiveRail,
   PricingTeaser,
   SportsLinks,
@@ -103,6 +104,7 @@ export default function HomePage() {
     <MarketingShell>
       <Hero />
       <TrustBand />
+      <LiveMatches />
       <LiveRail />
       <HowItWorks />
       <FormatGrid />

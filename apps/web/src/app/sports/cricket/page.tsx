@@ -1,17 +1,29 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { detectSport } from '@bracket/shared';
+import { Pencil, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Tournament } from '@/lib/types';
 
 type BrowseRow = Pick<
   Tournament,
-  'id' | 'name' | 'slug' | 'status' | 'format' | 'startAt' | 'game'
+  'id' | 'name' | 'slug' | 'status' | 'format' | 'startAt' | 'game' | 'createdById'
 > & { _count?: { teams: number; matches: number } };
 
 const PLAYING_METHODS = [
@@ -26,12 +38,31 @@ const PLAYING_METHODS = [
 ];
 
 export default function CricketSportPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const qc = useQueryClient();
+  const [pendingDelete, setPendingDelete] = useState<BrowseRow | null>(null);
   const { data = [], isLoading, isError, error } = useQuery({
     queryKey: ['tournaments-browse'],
     queryFn: () => api<BrowseRow[]>('/tournaments/browse'),
     retry: 1,
     staleTime: 60_000,
+  });
+
+  const remove = useMutation({
+    mutationFn: (row: BrowseRow) => {
+      const path =
+        user?.role === 'ADMIN' && row.createdById !== user.id
+          ? `/admin/tournaments/${row.id}`
+          : `/tournaments/${row.id}`;
+      return api(path, { method: 'DELETE', token });
+    },
+    onSuccess: () => {
+      toast.success('Tournament deleted');
+      setPendingDelete(null);
+      void qc.invalidateQueries({ queryKey: ['tournaments-browse'] });
+      void qc.invalidateQueries({ queryKey: ['my-tournaments'] });
+    },
+    onError: (err: Error) => toast.error(err.message || 'Could not delete tournament'),
   });
 
   const cricketTournaments = data.filter(
@@ -117,23 +148,78 @@ export default function CricketSportPage() {
           </p>
         )}
         <ul className="space-y-3">
-          {cricketTournaments.map((t) => (
-            <li key={t.id}>
-              <Link
-                href={`/t/${t.slug}/manage?tab=matches`}
-                className="gaming-card flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4 transition hover:border-[var(--color-accent)]/40"
+          {cricketTournaments.map((t) => {
+            const canChange = !!user && (user.role === 'ADMIN' || t.createdById === user.id);
+            return (
+              <li
+                key={t.id}
+                className="gaming-card flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4"
               >
-                <div>
+                <Link href={`/t/${t.slug}/manage?tab=matches`} className="min-w-0 flex-1">
                   <h3 className="font-display text-lg font-bold">{t.name}</h3>
                   <p className="text-sm text-[var(--color-muted)]">
                     {t.format?.replaceAll('_', ' ')} · {t.status}
                   </p>
+                </Link>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Link
+                    href={`/t/${t.slug}/manage?tab=matches`}
+                    className="text-sm text-[var(--color-accent)]"
+                  >
+                    Manage matches →
+                  </Link>
+                  {canChange && (
+                    <>
+                      <Button size="sm" variant="outline" asChild>
+                        <Link
+                          href={`/t/${t.slug}/manage?tab=settings&sub=tournament`}
+                          aria-label={`Edit ${t.name}`}
+                          title="Edit"
+                        >
+                          <Pencil /> Edit
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-[var(--color-danger)] hover:text-[var(--color-danger)]"
+                        aria-label={`Delete ${t.name}`}
+                        title="Delete"
+                        onClick={() => setPendingDelete(t)}
+                      >
+                        <Trash2 /> Delete
+                      </Button>
+                    </>
+                  )}
                 </div>
-                <span className="text-sm text-[var(--color-accent)]">Manage matches →</span>
-              </Link>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
+
+        <Dialog open={!!pendingDelete} onOpenChange={(open) => !open && !remove.isPending && setPendingDelete(null)}>
+          <DialogContent size="sm">
+            <DialogHeader>
+              <DialogTitle>Delete “{pendingDelete?.name}”?</DialogTitle>
+              <DialogDescription>
+                This permanently removes the tournament, its teams, matches, and results.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setPendingDelete(null)} disabled={remove.isPending}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                loading={remove.isPending}
+                onClick={() => pendingDelete && remove.mutate(pendingDelete)}
+              >
+                <Trash2 /> Delete tournament
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   );

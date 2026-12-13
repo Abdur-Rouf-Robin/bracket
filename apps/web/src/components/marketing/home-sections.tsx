@@ -31,6 +31,7 @@ import type { SearchResultItem } from '@bracket/shared';
 import { Button } from '@/components/ui/button';
 import { PLANS } from '@/lib/plans';
 import { api } from '@/lib/api';
+import { useLocale } from '@/lib/locale';
 import { FORMAT_LINKS } from '@/components/site-header';
 import { TournamentCard } from '@/components/sharing/discovery-card';
 import { SectionHeading } from './marketing-shell';
@@ -275,6 +276,47 @@ export function Testimonials() {
           ))}
         </div>
         <p className="mt-6 text-center text-xs text-[var(--color-muted)]">Example quotes for illustration.</p>
+      </div>
+    </section>
+  );
+}
+
+type LiveCard = {
+  kind: string;
+  id: string;
+  name: string;
+  href: string;
+  label: string;
+};
+
+export function LiveMatches() {
+  const { locale } = useLocale();
+  const { data } = useQuery({
+    queryKey: ['live-listings'],
+    queryFn: () => api<LiveCard[]>('/live/listings'),
+    staleTime: 15_000,
+    retry: 0,
+  });
+  if (!data?.length) return null;
+  const title = locale === 'bn' ? 'লাইভ ম্যাচ' : 'Live matches';
+  return (
+    <section className="container-page py-10">
+      <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-red-500">Live</p>
+      <h2 className="font-display mt-2 text-3xl font-bold tracking-tight">{title}</h2>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {data.map((item) => (
+          <Link
+            key={`${item.kind}-${item.id}`}
+            href={item.href}
+            className="rounded-2xl border border-[var(--color-line)] bg-[var(--color-card)] p-4 transition hover:border-red-500/40"
+          >
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-red-600">
+              <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+              {item.label}
+            </span>
+            <p className="mt-2 font-display text-lg font-bold leading-tight">{item.name}</p>
+          </Link>
+        ))}
       </div>
     </section>
   );

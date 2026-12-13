@@ -46,6 +46,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
@@ -68,10 +71,8 @@ export const CREATE_LINKS: NavLink[] = [
 export const SCOREBOARD_LINKS: NavLink[] = [
   { label: 'Events', href: '/sports/cricket/events', description: 'Name an event, then open the scoreboard', icon: <ClipboardList className="size-4" /> },
   { label: 'Cricket hub', href: '/sports/cricket', description: 'T20, ODI, Test and The Hundred', icon: <CircleDot className="size-4" /> },
-];
-
-export const FEATHER_LINKS: NavLink[] = [
-  { label: 'Events', href: '/feather', description: 'Name an event, then track money and costing', icon: <Feather className="size-4" /> },
+  { label: 'Football', href: '/sports/football/events', description: 'Tap goals and cards, share a watch link', icon: <Goal className="size-4" /> },
+  { label: 'Badminton', href: '/sports/badminton/events', description: 'Rally points, best of 3, share a watch link', icon: <Feather className="size-4" /> },
 ];
 
 export const SPORTS_LINKS: NavLink[] = [
@@ -103,7 +104,6 @@ const FIND_LINKS: NavLink[] = [
 const NAV_GROUPS: NavGroup[] = [
   { label: 'Create', items: CREATE_LINKS },
   { label: 'Scoreboard', items: SCOREBOARD_LINKS },
-  { label: 'Feather', items: FEATHER_LINKS },
 ];
 
 const TOP_LINKS: NavLink[] = [
@@ -226,7 +226,7 @@ function UserMenu() {
           <Link href="/settings/billing"><CreditCard className="size-4" /> Billing</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/developer"><Code2 className="size-4" /> Developer</Link>
+          <Link href="/settings/developer"><Code2 className="size-4" /> Developer</Link>
         </DropdownMenuItem>
         {u.role === 'ADMIN' && (
           <DropdownMenuItem asChild>
@@ -242,10 +242,31 @@ function UserMenu() {
   );
 }
 
-function featherDrawerLinks(pathname: string): NavLink[] {
+function sportLedgerLinks(sport: 'cricket' | 'football', pathname: string): NavLink[] {
+  const eventId = pathname.match(new RegExp(`^/costing/${sport}/([^/]+)`))?.[1];
+  const events: NavLink = {
+    label: 'Events',
+    href: `/costing/${sport}`,
+    description: sport === 'football' ? 'Ground hire, balls, and referee fees' : 'Name an event, then track money and costs',
+    icon: sport === 'football' ? <Goal className="size-4" /> : <CircleDot className="size-4" />,
+  };
+  if (!eventId) return [events];
+  const base = `/costing/${sport}/${eventId}`;
+  return [
+    events,
+    { label: 'Dashboard', href: base, icon: <LayoutDashboard className="size-4" /> },
+    { label: 'Add Money', href: `${base}/money`, icon: <Wallet className="size-4" /> },
+    { label: 'Add Cost', href: `${base}/costs`, icon: <Receipt className="size-4" /> },
+    { label: 'Settlement', href: `${base}/settle`, icon: <ClipboardList className="size-4" /> },
+  ];
+}
+
+function badmintonLinks(pathname: string): NavLink[] {
   const eventId = pathname.match(/^\/feather\/([^/]+)/)?.[1];
   if (!eventId) {
-    return [{ label: 'Feather', href: '/feather', icon: <Feather className="size-4" /> }];
+    return [
+      { label: 'Events', href: '/feather', description: 'Name an event, then track money and costing', icon: <Feather className="size-4" /> },
+    ];
   }
   return [
     { label: 'Events', href: '/feather', icon: <Feather className="size-4" /> },
@@ -253,7 +274,94 @@ function featherDrawerLinks(pathname: string): NavLink[] {
     { label: 'Add Money', href: `/feather/${eventId}/money`, icon: <Wallet className="size-4" /> },
     { label: 'Add Costing', href: `/feather/${eventId}/costing`, icon: <Receipt className="size-4" /> },
     { label: 'Feather Cost', href: `/feather/${eventId}/cost`, icon: <Coins className="size-4" /> },
+    { label: 'Settlement', href: `/feather/${eventId}/settle`, icon: <ClipboardList className="size-4" /> },
   ];
+}
+
+function CostingMenu() {
+  const pathname = usePathname() ?? '';
+  const { t } = useLocale();
+  const active = pathname.startsWith('/feather') || pathname.startsWith('/costing');
+  const badminton = badmintonLinks(pathname);
+  const cricketLedger = sportLedgerLinks('cricket', pathname);
+  const footballLedger = sportLedgerLinks('football', pathname);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'inline-flex h-9 items-center gap-1 rounded-md px-3 text-sm font-medium transition hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)] data-[state=open]:bg-[var(--color-surface)] data-[state=open]:text-[var(--color-ink)]',
+            active ? 'text-[var(--color-ink)]' : 'text-[var(--color-muted)]',
+          )}
+        >
+          {t('nav.feather')}
+          <ChevronDown className="size-3.5 opacity-70" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <CircleDot className="size-4 text-[var(--color-accent)]" />
+            Cricket
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-64">
+            {cricketLedger.map((item) => (
+              <DropdownMenuItem key={item.href} asChild>
+                <Link href={item.href} className="items-start">
+                  {item.icon && <span className="mt-0.5 text-[var(--color-accent)]">{item.icon}</span>}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold">{item.label}</span>
+                    {item.description && <span className="text-xs text-[var(--color-muted)]">{item.description}</span>}
+                  </span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Goal className="size-4 text-[var(--color-accent)]" />
+            Football
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-64">
+            {footballLedger.map((item) => (
+              <DropdownMenuItem key={item.href} asChild>
+                <Link href={item.href} className="items-start">
+                  {item.icon && <span className="mt-0.5 text-[var(--color-accent)]">{item.icon}</span>}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold">{item.label}</span>
+                    {item.description && <span className="text-xs text-[var(--color-muted)]">{item.description}</span>}
+                  </span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Feather className="size-4 text-[var(--color-accent)]" />
+            Badminton
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-64">
+            {badminton.map((item) => (
+              <DropdownMenuItem key={item.href} asChild>
+                <Link href={item.href} className="items-start">
+                  {item.icon && <span className="mt-0.5 text-[var(--color-accent)]">{item.icon}</span>}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold">{item.label}</span>
+                    {item.description && (
+                      <span className="text-xs text-[var(--color-muted)]">{item.description}</span>
+                    )}
+                  </span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boolean }) {
@@ -311,7 +419,42 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
               <Button asChild><Link href="/register">{t('nav.start')}</Link></Button>
             </div>
           )}
-          {section(t('nav.feather'), featherDrawerLinks(pathname ?? ''))}
+          <div>
+            <p className="menu-label px-1">{t('nav.feather')}</p>
+            <p className="menu-label mt-3 px-1">Cricket</p>
+            <ul className="mt-1 space-y-0.5">
+              {sportLedgerLinks('cricket', pathname ?? '').map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                    {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="menu-label mt-3 px-1">Football</p>
+            <ul className="mt-1 space-y-0.5">
+              {sportLedgerLinks('football', pathname ?? '').map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                    {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="menu-label mt-3 px-1">Badminton</p>
+            <ul className="mt-1 space-y-0.5">
+              {badmintonLinks(pathname ?? '').map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                    {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
           {loggedIn &&
             section('Account', [
               { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="size-4" /> },
@@ -321,7 +464,7 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
               { label: 'Notifications', href: '/inbox', icon: <Sparkles className="size-4" /> },
               { label: 'Settings', href: '/settings', icon: <Settings className="size-4" /> },
               { label: 'Billing', href: '/settings/billing', icon: <CreditCard className="size-4" /> },
-              { label: 'Developer', href: '/developer', icon: <Code2 className="size-4" /> },
+              { label: 'Developer', href: '/settings/developer', icon: <Code2 className="size-4" /> },
               ...(isAdmin ? [{ label: 'Admin', href: '/admin', icon: <Shield className="size-4" /> }] : []),
             ])}
           {section('Create', CREATE_LINKS)}
@@ -387,7 +530,7 @@ export function SiteHeader({ className }: { className?: string }) {
         <nav aria-label="Primary" className="hidden items-center gap-0.5 lg:flex">
           <NavDropdown group={{ ...NAV_GROUPS[0]!, label: t('nav.create') }} />
           <NavDropdown group={{ ...NAV_GROUPS[1]!, label: t('nav.scoreboard') }} />
-          <NavDropdown group={{ ...NAV_GROUPS[2]!, label: t('nav.feather') }} />
+          <CostingMenu />
           {TOP_LINKS.map((l) => {
             const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
             return (

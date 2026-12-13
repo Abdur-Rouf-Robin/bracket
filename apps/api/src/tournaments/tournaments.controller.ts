@@ -87,6 +87,13 @@ export class TournamentsController {
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @Get('tournaments/:id/import-players')
+  importPlayers(@Param('id') id: string, @CurrentUser() user: { id: string }) {
+    return this.tournaments.importPlayerNames(id, user.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @Patch('tournaments/:id')
   update(
     @Param('id') id: string,

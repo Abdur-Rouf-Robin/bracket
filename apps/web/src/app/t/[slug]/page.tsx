@@ -12,12 +12,14 @@ import { TournamentSectionNav } from '@/components/tournament-section-nav';
 import { TournamentTabContent } from '@/components/tournament-tab-content';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LiveListingButton } from '@/components/live-listing-button';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Tournament } from '@/lib/types';
 import type { TournamentMvpRow } from '@bracket/shared';
 import { buildNavItems, parseTournamentNav } from '@/lib/tournament-nav';
+import { useCricketCopy } from '@/lib/cricket-copy';
 import { useLocale } from '@/lib/locale';
 import { hasKnockoutPhase } from '@/lib/tournament-stats';
 import { useTournamentLive } from '@/lib/use-tournament-live';
@@ -52,6 +54,15 @@ export default function PublicTournamentPage() {
     queryKey: ['tournament-mvp', slug],
     enabled: !!data,
     queryFn: () => api<TournamentMvpRow[]>(`/t/${slug}/mvp`),
+  });
+  const cricketCopy = useCricketCopy();
+  const { data: cricketMvp } = useQuery({
+    queryKey: ['cricket-tournament-mvp', slug],
+    enabled: !!data && mvpRows.length === 0,
+    queryFn: () =>
+      api<{ mvp: { playerName: string; team: string; points: number } | null }>(
+        `/cricket/series/tournaments/${slug}/mvp`,
+      ),
   });
 
   const { connected } = useTournamentLive(data?.id, slug);
@@ -138,13 +149,22 @@ export default function PublicTournamentPage() {
               canCheckIn={canCheckIn}
               onCheckIn={checkInSelf}
               actions={
-                data.canManage ? (
-                  <Button size="sm" asChild>
-                    <Link href={`/t/${data.slug}/manage?tab=matches&sub=play`}>Enter results</Link>
-                  </Button>
-                ) : undefined
+                <div className="flex flex-wrap gap-2">
+                  {data.canManage && (
+                    <Button size="sm" asChild>
+                      <Link href={`/t/${data.slug}/manage?tab=matches&sub=play`}>Enter results</Link>
+                    </Button>
+                  )}
+                  <LiveListingButton kind="TOURNAMENT" targetId={data.id} />
+                </div>
               }
             />
+            {cricketMvp?.mvp && mvpRows.length === 0 && (
+              <p className="mt-4 text-sm font-semibold">
+                {cricketCopy.mvp}: {cricketMvp.mvp.playerName}
+                {cricketMvp.mvp.team ? ` · ${cricketMvp.mvp.team}` : ''} · {cricketMvp.mvp.points}
+              </p>
+            )}
 
             <TournamentSectionNav
               basePath={basePath}

@@ -6,6 +6,8 @@ import { AuthModule } from './auth/auth.module';
 import { TournamentsModule } from './tournaments/tournaments.module';
 import { MatchesModule } from './matches/matches.module';
 import { CricketModule } from './cricket/cricket.module';
+import { FootballModule } from './football/football.module';
+import { BadmintonModule } from './badminton/badminton.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { StandingsModule } from './standings/standings.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -29,6 +31,8 @@ import { InboxModule } from './inbox/inbox.module';
 import { AccountModule } from './account/account.module';
 import { SquadsModule } from './squads/squads.module';
 import { FeatherModule } from './feather/feather.module';
+import { LedgerModule } from './ledger/ledger.module';
+import { LiveModule } from './live/live.module';
 
 const redisEnabled = process.env.REDIS_ENABLED === 'true';
 
@@ -56,6 +60,8 @@ const redisEnabled = process.env.REDIS_ENABLED === 'true';
     AccountModule,
     SquadsModule,
     FeatherModule,
+    LedgerModule,
+    LiveModule,
     CommunitiesModule,
     RankingsModule,
     TemplatesModule,
@@ -69,6 +75,8 @@ const redisEnabled = process.env.REDIS_ENABLED === 'true';
     TournamentsModule,
     MatchesModule,
     CricketModule,
+    FootballModule,
+    BadmintonModule,
     EventsModule,
     CircuitsModule,
     GamesModule,

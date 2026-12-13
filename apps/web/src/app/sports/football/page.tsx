@@ -6,6 +6,7 @@ import { detectSport } from '@bracket/shared';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
 import { api } from '@/lib/api';
+import { useBoardCopy } from '@/lib/board-copy';
 import { useAuth } from '@/lib/auth';
 import type { Tournament } from '@/lib/types';
 
@@ -26,6 +27,7 @@ const FOOTBALL_METHODS = [
 
 export default function FootballSportPage() {
   const { user } = useAuth();
+  const copy = useBoardCopy();
   const { data = [], isLoading } = useQuery({
     queryKey: ['tournaments-browse'],
     queryFn: () => api<BrowseRow[]>('/tournaments/browse'),
@@ -49,6 +51,12 @@ export default function FootballSportPage() {
             FIFA / UEFA-style group stages, knockout rounds, player goals & cards,
             fair-play from discipline, two-legged ties, ET/penalties, and live standings.
           </p>
+          <Link
+            href="/sports/football/events"
+            className="mt-4 inline-block rounded-md bg-[var(--color-accent)] px-5 py-2 text-sm font-bold text-[#041018]"
+          >
+            {copy.freeBoard}
+          </Link>
         </div>
 
         <section className="mb-10 gaming-card rounded-xl p-6">

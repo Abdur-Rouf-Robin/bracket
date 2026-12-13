@@ -9,6 +9,7 @@ import { CalendarClock, Gamepad2, Trophy, Users } from 'lucide-react';
 import { FORMAT_META, bucketTournamentStatus, type TournamentFormat } from '@bracket/shared';
 import { SiteHeader } from '@/components/site-header';
 import { Button } from '@/components/ui/button';
+import { LiveListingButton } from '@/components/live-listing-button';
 import { EventHeader } from '@/components/event/event-header';
 import { StreamEmbed } from '@/components/event/stream-embed';
 import { TicketCard } from '@/components/event/ticket-card';
@@ -116,6 +117,9 @@ function EventPublicPageInner() {
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <EventHeader event={event} />
+        <div className="mt-3">
+          <LiveListingButton kind="EVENT" targetId={event.id} />
+        </div>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-3">
           <div className="space-y-8 lg:col-span-2">

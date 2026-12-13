@@ -99,6 +99,58 @@ export const cricketSetupSchema = z.object({
 
 export type CricketSetupInput = z.infer<typeof cricketSetupSchema>;
 
+/** Mid-match correction of the over limits. Does not reset format or wickets. */
+export const cricketCorrectLimitsSchema = z
+  .object({
+    maxOvers: z.number().int().min(0).max(300).optional(),
+    maxOversPerBowler: z.number().int().min(1).max(999).optional(),
+    maxBowlersAtLimit: z.number().int().min(1).max(30).optional(),
+  })
+  .refine(
+    (body) =>
+      body.maxOvers != null ||
+      body.maxOversPerBowler != null ||
+      body.maxBowlersAtLimit != null,
+    { message: 'Change at least one limit' },
+  );
+
+export type CricketCorrectLimitsInput = z.infer<typeof cricketCorrectLimitsSchema>;
+
+/** Move an already bowled ball onto a different batsman or bowler. */
+export const cricketReassignBallSchema = z
+  .object({
+    ballId: z.string().min(1),
+    batsmanId: z.string().min(1).max(40).optional(),
+    bowlerId: z.string().min(1).max(40).optional(),
+    bowlerScope: z.enum(['ball', 'over', 'innings']).optional(),
+  })
+  .refine((body) => !!body.batsmanId || !!body.bowlerId, {
+    message: 'Choose a player',
+  });
+
+export type CricketReassignBallInput = z.infer<typeof cricketReassignBallSchema>;
+
+export const cricketRenameOnBoardSchema = z.object({
+  playerId: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(80),
+});
+
+/** Put one batsman's score onto another player. The first one leaves the card. */
+export const cricketReplaceBatsmanSchema = z.object({
+  fromId: z.string().trim().min(1).max(40),
+  toId: z.string().trim().min(1).max(40),
+});
+
+/** Switch strike rotation while the match is in progress. */
+export const cricketStrikeModeSchema = z.object({
+  strikeRotationMode: z.enum(['AUTO', 'MANUAL']),
+});
+export type CricketStrikeModeInput = z.infer<typeof cricketStrikeModeSchema>;
+
+export type CricketRenameOnBoardInput = z.infer<typeof cricketRenameOnBoardSchema>;
+
+export type CricketReplaceBatsmanInput = z.infer<typeof cricketReplaceBatsmanSchema>;
+
 export const cricketStartInningsSchema = z.object({
   inningsNumber: z.number().int().min(1).max(4),
   battingTeamId: z.string().min(1),
@@ -162,7 +214,17 @@ export const cricketRosterPlayerSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(80),
   captain: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  /** Not in the playing side. Can replace an injured or changed player. */
+  substitute: z.boolean().optional(),
 });
+
+/** Bring an additional player into the side in place of a playing one. */
+export const cricketSubstituteSchema = z.object({
+  fromId: z.string().trim().min(1).max(40),
+  toId: z.string().trim().min(1).max(40),
+});
+export type CricketSubstituteInput = z.infer<typeof cricketSubstituteSchema>;
 
 export const cricketCreateStandaloneSchema = z.object({
   title: z.string().min(1).max(120).optional(),
@@ -630,6 +692,8 @@ export type CricketBallEvent = {
   totalRuns: number;
   isWicket: boolean;
   commentary: string | null;
+  batsmanId: string;
+  bowlerId: string;
   batsmanName: string;
   bowlerName: string;
 };
@@ -665,6 +729,8 @@ export type CricketInningsView = {
   fallOfWickets: CricketFallOfWicket[];
   recentBalls: CricketBallEvent[];
   currentOverBalls: CricketBallEvent[];
+  /** Every ball in this innings, in the order it was bowled. */
+  balls: CricketBallEvent[];
   maxWicketsForInnings: number;
   overCompletePending: boolean;
   /** Bowler who finished the last completed over — cannot bowl the next over. */
@@ -696,10 +762,18 @@ export type CricketScoreboard = {
   strikeRotationMode: CricketStrikeRotationMode;
   homeTeamName: string | null;
   awayTeamName: string | null;
-  homeRoster?: Array<{ id: string; name: string; captain?: boolean }>;
-  awayRoster?: Array<{ id: string; name: string; captain?: boolean }>;
+  homeRoster?: Array<{ id: string; name: string; captain?: boolean; locked?: boolean; substitute?: boolean }>;
+  awayRoster?: Array<{ id: string; name: string; captain?: boolean; locked?: boolean; substitute?: boolean }>;
+  eventId?: string | null;
   innings: CricketInningsView[];
   superOverPending: boolean;
+  resultPending: boolean;
+  mvp: {
+    playerId: string;
+    playerName: string;
+    teamName: string;
+    points: number;
+  } | null;
   toss?: {
     winnerTeamId: string;
     winnerTeamName: string;

@@ -16,6 +16,18 @@ export const createEventSchema = z.object({
   name: z.string().trim().min(1).max(60),
 });
 
+export const linkEventSchema = createEventSchema.extend({
+  boardEventId: z.string().trim().min(1).max(40),
+  names: z.array(z.string().trim().min(1).max(40)).max(80).optional(),
+});
+
+export const importPlayersSchema = z
+  .object({
+    sourceEventId: z.string().trim().min(1).max(40).optional(),
+    names: z.array(z.string().trim().min(1).max(80)).max(80).optional(),
+  })
+  .refine((body) => !!body.sourceEventId || (body.names?.length ?? 0) > 0, { message: 'Choose players' });
+
 export const depositSchema = z.object({
   date: dateField,
   amount: amountField,
