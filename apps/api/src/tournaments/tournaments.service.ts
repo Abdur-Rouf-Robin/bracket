@@ -7,6 +7,7 @@ import {
 import {
   BracketSide,
   MatchStatus,
+  Prisma,
   TournamentFormat,
   TournamentStatus,
 } from '@prisma/client';
@@ -45,6 +46,7 @@ import {
   hashSeed,
   profileForGameName,
   rosterLimits,
+  matchResultSquadLimit,
   ORGANIZER_ROSTER_MAX,
   suggestFormatPlans,
   tournamentSettingsSchema,
@@ -74,6 +76,9 @@ export class TournamentsService {
   ) {}
 
   async create(userId: string, input: CreateTournamentInput) {
+    if (!(await this.isPlatformAdmin(userId))) {
+      throw new ForbiddenException('Only an admin can announce a tournament');
+    }
     const settings = tournamentSettingsSchema.parse(input.settings ?? {});
     let slug =
       input.slug?.trim() ||
@@ -209,8 +214,11 @@ export class TournamentsService {
         where: { tournamentId: id },
         orderBy: { seed: 'asc' },
       });
+      const squadCap = matchResultSquadLimit(
+        tournamentSettingsSchema.parse(t.settings ?? {}),
+      );
       for (let i = 0; i < createdTeams.length; i++) {
-        const players = input.teams[i]?.players ?? [];
+        const players = (input.teams[i]?.players ?? []).slice(0, squadCap);
         if (players.length) {
           await tx.teamPlayer.createMany({
             data: players.map((entry, order) => {
@@ -873,6 +881,22 @@ export class TournamentsService {
     });
     if (!team) throw new NotFoundException('Team not found');
 
+    if (input.name !== undefined) {
+      const nextName = input.name.trim();
+      if (!nextName) throw new BadRequestException('Enter a team name');
+      const duplicate = await this.prisma.team.findFirst({
+        where: {
+          tournamentId: id,
+          id: { not: teamId },
+          name: { equals: nextName, mode: 'insensitive' },
+        },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new BadRequestException('That team name is already registered');
+      }
+    }
+
     const hasBracket =
       (await this.prisma.match.count({ where: { tournamentId: id } })) > 0;
     const rosterLocked = settings.lockRosterAfterGenerate && hasBracket;
@@ -913,6 +937,7 @@ export class TournamentsService {
     await this.prisma.team.update({
       where: { id: teamId },
       data: {
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
         ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
         ...(input.teamPhotoUrl !== undefined
           ? { teamPhotoUrl: input.teamPhotoUrl }
@@ -924,7 +949,11 @@ export class TournamentsService {
     });
 
     if (input.players?.length) {
-      for (const p of input.players) {
+      const ordered = [
+        ...input.players.filter((p) => p.delete && p.id),
+        ...input.players.filter((p) => !(p.delete && p.id)),
+      ];
+      for (const p of ordered) {
         if (p.delete && p.id) {
           await this.prisma.teamPlayer.deleteMany({
             where: { id: p.id, teamId },
@@ -936,7 +965,7 @@ export class TournamentsService {
           const count = await this.prisma.teamPlayer.count({ where: { teamId } });
           if (count >= ORGANIZER_ROSTER_MAX) {
             throw new BadRequestException(
-              `Maximum ${ORGANIZER_ROSTER_MAX} players per team`,
+              `Each team can have at most ${ORGANIZER_ROSTER_MAX} players`,
             );
           }
           const isSub = p.isSub === true;
@@ -1113,6 +1142,134 @@ export class TournamentsService {
     });
     this.realtime.emitBracketUpdated(id);
     return this.getOwned(id, userId);
+  }
+
+  /** Clear results so the same bracket can be scored again from the first match. */
+  async resetScores(id: string, userId: string) {
+    await this.requireManage(id, userId);
+    const tournament = await this.prisma.tournament.findUnique({
+      where: { id },
+      select: { status: true },
+    });
+    if (!tournament) throw new NotFoundException('Tournament not found');
+
+    const matches = await this.prisma.match.findMany({ where: { tournamentId: id } });
+    const fedHome = new Set<string>();
+    const fedAway = new Set<string>();
+    for (const match of matches) {
+      if (match.nextMatchId && match.nextMatchSlot === 'home') fedHome.add(match.nextMatchId);
+      if (match.nextMatchId && match.nextMatchSlot === 'away') fedAway.add(match.nextMatchId);
+      if (match.loserNextMatchId && match.loserNextMatchSlot === 'home') {
+        fedHome.add(match.loserNextMatchId);
+      }
+      if (match.loserNextMatchId && match.loserNextMatchSlot === 'away') {
+        fedAway.add(match.loserNextMatchId);
+      }
+    }
+
+    const generatedFinalIds = matches.filter((match) => match.key.startsWith('final-')).map((match) => match.id);
+    if (generatedFinalIds.length) {
+      await this.prisma.match.deleteMany({ where: { id: { in: generatedFinalIds } } });
+    }
+
+    const kept = matches.filter((match) => !match.key.startsWith('final-'));
+    const keptIds = kept.map((match) => match.id);
+    if (keptIds.length) {
+      await this.prisma.matchPlayerStat.deleteMany({ where: { matchId: { in: keptIds } } });
+      await this.prisma.cricketMatch.deleteMany({ where: { matchId: { in: keptIds } } });
+    }
+
+    for (const match of kept) {
+      const seededKnockout = match.key.startsWith('gk-');
+      const homeTeamId = seededKnockout || fedHome.has(match.id) ? null : match.homeTeamId;
+      const awayTeamId = seededKnockout || fedAway.has(match.id) ? null : match.awayTeamId;
+      await this.prisma.match.update({
+        where: { id: match.id },
+        data: {
+          homeTeamId,
+          awayTeamId,
+          homeScore: null,
+          awayScore: null,
+          homePercent: null,
+          awayPercent: null,
+          winnerTeamId: null,
+          isDraw: false,
+          isNoResult: false,
+          isForfeit: false,
+          isBye: seededKnockout ? false : match.isBye,
+          sets: Prisma.DbNull,
+          homeSetsWon: null,
+          awaySetsWon: null,
+          etHomeScore: null,
+          etAwayScore: null,
+          penHomeScore: null,
+          penAwayScore: null,
+          matchMeta: Prisma.DbNull,
+          mvpPlayerId: null,
+          reportedByUserId: null,
+          reportedAt: null,
+          reviewStatus: null,
+          reviewNote: null,
+          status:
+            homeTeamId && awayTeamId ? MatchStatus.READY : MatchStatus.PENDING,
+        },
+      });
+    }
+
+    const byes = await this.prisma.match.findMany({
+      where: { tournamentId: id, isBye: true },
+    });
+    for (const bye of byes) {
+      const winnerId = bye.homeTeamId ?? bye.awayTeamId;
+      if (!winnerId) continue;
+      await this.prisma.match.update({
+        where: { id: bye.id },
+        data: {
+          status: MatchStatus.COMPLETED,
+          winnerTeamId: winnerId,
+          isDraw: false,
+          homeScore: bye.homeTeamId ? 1 : 0,
+          awayScore: bye.awayTeamId ? 1 : 0,
+        },
+      });
+      if (!bye.nextMatchId || !bye.nextMatchSlot) continue;
+      await this.prisma.match.update({
+        where: { id: bye.nextMatchId },
+        data:
+          bye.nextMatchSlot === 'home'
+            ? { homeTeamId: winnerId }
+            : { awayTeamId: winnerId },
+      });
+    }
+
+    const open = await this.prisma.match.findMany({ where: { tournamentId: id } });
+    for (const match of open) {
+      if (
+        match.status !== MatchStatus.COMPLETED &&
+        match.homeTeamId &&
+        match.awayTeamId
+      ) {
+        await this.prisma.match.update({
+          where: { id: match.id },
+          data: { status: MatchStatus.READY },
+        });
+      }
+    }
+
+    await this.bracketRepair.autoResolveWalkovers(id);
+    await this.prisma.eventResult.updateMany({
+      where: { tournamentId: id },
+      data: { value: 0, points: 0, position: null, status: MatchStatus.READY },
+    });
+    if (tournament.status === TournamentStatus.COMPLETED) {
+      await this.prisma.tournament.update({
+        where: { id },
+        data: { status: TournamentStatus.ACTIVE, completedAt: null },
+      });
+    }
+    await this.jobs.recomputeStandings(id);
+    this.realtime.emitBracketUpdated(id);
+    return { ok: true };
   }
 
   private fullInclude() {
@@ -1558,6 +1715,9 @@ export class TournamentsService {
       },
     });
     if (!src) throw new NotFoundException('Tournament not found');
+    if (!(await this.isPlatformAdmin(userId))) {
+      throw new ForbiddenException('Only an admin can announce a tournament');
+    }
     const allowed =
       src.createdById === userId ||
       src.admins.some((a) => a.userId === userId) ||

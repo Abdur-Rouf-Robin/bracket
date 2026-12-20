@@ -5,15 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import { detectSport } from '@bracket/shared';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
+import { SportTournamentList, type SportTournamentRow } from '@/components/sport-tournament-list';
 import { api } from '@/lib/api';
 import { useBoardCopy } from '@/lib/board-copy';
+import { isPlatformAdmin } from '@/lib/announce';
 import { useAuth } from '@/lib/auth';
-import type { Tournament } from '@/lib/types';
-
-type BrowseRow = Pick<
-  Tournament,
-  'id' | 'name' | 'slug' | 'status' | 'format' | 'startAt' | 'game'
-> & { _count?: { teams: number; matches: number } };
 
 const FOOTBALL_METHODS = [
   'Create with Football / Soccer or EA FC preset (groups → knockout, 3-1-0).',
@@ -30,7 +26,7 @@ export default function FootballSportPage() {
   const copy = useBoardCopy();
   const { data = [], isLoading } = useQuery({
     queryKey: ['tournaments-browse'],
-    queryFn: () => api<BrowseRow[]>('/tournaments/browse'),
+    queryFn: () => api<SportTournamentRow[]>('/tournaments/browse'),
   });
 
   const footballTournaments = data.filter(
@@ -41,19 +37,19 @@ export default function FootballSportPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <SportNav />
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-8">
           <p className="text-sm uppercase tracking-wide text-[var(--color-accent)]">
             Football mode
           </p>
-          <h1 className="font-display text-4xl font-bold">Football tournaments</h1>
+          <h1 className="font-display text-3xl font-bold sm:text-4xl">Football tournaments</h1>
           <p className="mt-2 max-w-2xl text-[var(--color-muted)]">
             FIFA / UEFA-style group stages, knockout rounds, player goals & cards,
             fair-play from discipline, two-legged ties, ET/penalties, and live standings.
           </p>
           <Link
             href="/sports/football/events"
-            className="mt-4 inline-block rounded-md bg-[var(--color-accent)] px-5 py-2 text-sm font-bold text-[#041018]"
+            className="mt-4 inline-flex min-h-11 items-center rounded-md bg-[var(--color-accent)] px-5 py-2 text-sm font-bold text-[#041018]"
           >
             {copy.freeBoard}
           </Link>
@@ -66,10 +62,10 @@ export default function FootballSportPage() {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          {user && (
+          {isPlatformAdmin(user?.role) && (
             <Link
-              href="/tournaments/new"
-              className="mt-5 inline-block rounded-md bg-[var(--color-accent)] px-5 py-2 text-sm font-bold text-[#041018]"
+              href="/tournaments/announce"
+              className="mt-5 inline-flex min-h-11 items-center rounded-md bg-[var(--color-accent)] px-5 py-2 text-sm font-bold text-[#041018]"
             >
               New football tournament
             </Link>
@@ -83,24 +79,7 @@ export default function FootballSportPage() {
             No public football tournaments yet. Use the Football / EA FC game preset when creating.
           </p>
         )}
-        <ul className="space-y-3">
-          {footballTournaments.map((t) => (
-            <li key={t.id}>
-              <Link
-                href={`/t/${t.slug}/manage?tab=matches`}
-                className="gaming-card flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4 transition hover:border-[var(--color-accent)]/40"
-              >
-                <div>
-                  <h3 className="font-display text-lg font-bold">{t.name}</h3>
-                  <p className="text-sm text-[var(--color-muted)]">
-                    {t.game?.name} · {t.format?.replaceAll('_', ' ')} · {t.status}
-                  </p>
-                </div>
-                <span className="text-sm text-[var(--color-accent)]">Enter scores →</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <SportTournamentList tournaments={footballTournaments} manageLabel="Enter scores" />
       </main>
     </div>
   );

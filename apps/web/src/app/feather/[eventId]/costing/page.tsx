@@ -468,7 +468,7 @@ function PlayerPicker({
             <li key={player.id}>
               <button
                 type="button"
-                className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-medium"
+                className="inline-flex min-h-10 max-w-full items-center gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-xs font-medium"
                 onClick={() => toggle(player.id)}
               >
                 <span className="truncate">{player.name}</span>

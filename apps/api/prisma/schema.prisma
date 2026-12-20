@@ -664,6 +664,7 @@ model Registration {
   paymentStatus    PaymentStatus      @default(FREE)
   amountCents      Int                @default(0)
   currency         String             @default("USD")
+  paymentReference String?
   stripeSessionId  String?            @unique
   notes            String?
   reviewedAt       DateTime?

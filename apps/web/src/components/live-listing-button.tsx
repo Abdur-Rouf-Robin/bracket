@@ -1,6 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Home } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -41,8 +43,10 @@ export function LiveListingButton({
         body: JSON.stringify({ kind, targetId, live: !on }),
       }),
     onSuccess: () => {
+      toast.success(on ? 'Removed from the home page' : 'Showing on the home page');
       void qc.invalidateQueries({ queryKey: ['live-listings'] });
     },
+    onError: (err: Error) => toast.error(err.message || 'Could not update the home page'),
   });
   if (!admin || !token || !targetId) return null;
   const label = on
@@ -55,12 +59,14 @@ export function LiveListingButton({
   return (
     <Button
       type="button"
-      size="sm"
+      size="icon-sm"
       variant={on ? 'primary' : 'outline'}
       disabled={toggle.isPending}
+      aria-label={label}
+      title={label}
       onClick={() => toggle.mutate()}
     >
-      {label}
+      <Home />
     </Button>
   );
 }

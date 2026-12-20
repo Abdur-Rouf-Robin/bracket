@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { expectedGroupSizes } from '@bracket/bracket-engine';
 import { SHUFFLE_POOL_COLORS, rosterLimits, type TournamentSettings } from '@bracket/shared';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,6 +36,8 @@ export function TournamentToolsPanel({
   const [playerColor, setPlayerColor] = useState('YELLOW');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminRole, setAdminRole] = useState<'ADMIN' | 'EDITOR'>('EDITOR');
+  const [inviteNote, setInviteNote] = useState('');
+  const [inviteOk, setInviteOk] = useState(false);
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
@@ -63,6 +66,15 @@ export function TournamentToolsPanel({
         { id: string; title: string; body: string; pinned: boolean }[]
       >(`/tournaments/${tournament.id}/announcements`),
     enabled: settings.showAnnouncementTab !== false,
+  });
+
+  const { data: admins = [] } = useQuery({
+    queryKey: ['tournament-admins', tournament.id],
+    enabled: !!tournament.isOwner && !!token,
+    queryFn: () =>
+      api<
+        { id: string; role: string; user: { email: string; name: string } }[]
+      >(`/tournaments/${tournament.id}/admins`, { token }),
   });
 
   const { data: drawAudit } = useQuery({
@@ -196,11 +208,18 @@ export function TournamentToolsPanel({
         token,
         body: JSON.stringify({ email: adminEmail, role: adminRole }),
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setAdminEmail('');
-      setMsg('Admin access shared');
+      setInviteOk(true);
+      setInviteNote('Invited');
+      toast.success('Invited');
+      await qc.invalidateQueries({ queryKey: ['tournament-admins', tournament.id] });
     },
-    onError: (e: Error) => setMsg(e.message),
+    onError: (e: Error) => {
+      setInviteOk(false);
+      setInviteNote(e.message);
+      toast.error(e.message);
+    },
   });
 
   const colorLegend = useMemo(
@@ -547,13 +566,16 @@ export function TournamentToolsPanel({
       <section className="panel-card rounded-2xl p-5">
         <h2 className="font-display text-xl font-semibold">Co-admins and editors</h2>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Editors enter scores and move matches. They cannot change the format, fees, or billing. Co-admins can. Premier is required to invite either.
+          Editors enter scores and move matches. They cannot change the format, fees, or billing. Co-admins can.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Input
             placeholder="person@example.com"
             value={adminEmail}
-            onChange={(e) => setAdminEmail(e.target.value)}
+            onChange={(e) => {
+              setAdminEmail(e.target.value);
+              setInviteNote('');
+            }}
             className="min-w-48 flex-1"
           />
           <select
@@ -569,9 +591,27 @@ export function TournamentToolsPanel({
             disabled={!adminEmail.trim() || adminMutation.isPending}
             onClick={() => adminMutation.mutate()}
           >
-            Invite
+            {adminMutation.isPending ? 'Inviting…' : 'Invite'}
           </Button>
         </div>
+        {inviteNote && (
+          <p
+            className={`mt-3 text-sm font-semibold ${
+              inviteOk ? 'text-[var(--color-ok)]' : 'text-[var(--color-danger)]'
+            }`}
+          >
+            {inviteNote}
+          </p>
+        )}
+        {admins.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
+            {admins.map((admin) => (
+              <li key={admin.id} className="text-[var(--color-muted)]">
+                {admin.user.name} · {admin.user.email} · {admin.role === 'EDITOR' ? 'Editor' : 'Co-admin'}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       )}
     </div>

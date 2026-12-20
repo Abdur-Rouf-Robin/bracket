@@ -30,6 +30,7 @@ import {
   STANDINGS_COLUMNS_META,
   STANDINGS_CRITERIA_META,
   describeStandingsCriteria,
+  profileForGameName,
   placementMatchOptions,
   relevantCriteriaFor,
   type StandingsColumn,
@@ -70,9 +71,17 @@ function draftFrom(t: Tournament): Draft {
     standingsCriteria: (s.standingsCriteria as StandingsCriterion[] | undefined) ?? [
       ...DEFAULT_STANDINGS_CRITERIA,
     ],
-    standingsColumns: (s.standingsColumns as StandingsColumn[] | undefined) ?? [
-      ...DEFAULT_STANDINGS_COLUMNS,
-    ],
+    standingsColumns: (() => {
+      const cols = [
+        ...((s.standingsColumns as StandingsColumn[] | undefined) ?? DEFAULT_STANDINGS_COLUMNS),
+      ];
+      const coc = profileForGameName(t.game?.name ?? '')?.matchEntry === 'coc-war';
+      if (coc && !cols.includes('TOTAL_DESTRUCTION')) {
+        const at = cols.indexOf('POINTS');
+        cols.splice(at === -1 ? cols.length : at, 0, 'TOTAL_DESTRUCTION');
+      }
+      return cols;
+    })(),
     setBasedScoring: s.setBasedScoring ?? false,
     setsBestOf: s.setsBestOf ?? 3,
     placementMatchesThrough:
@@ -241,6 +250,7 @@ export function StandingsSettingsPanel({
   const isSwiss = format === 'SWISS';
   const isKnockout = isSE || isDE || isGK;
   const isCricket = (tournament.game?.name ?? '').toLowerCase().includes('cricket');
+  const isCoc = profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'coc-war';
 
   function update<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -345,15 +355,21 @@ export function StandingsSettingsPanel({
     [format, draft.setBasedScoring, draft.standingsCriteria, isCricket],
   );
   const availableColumns = STANDINGS_COLUMNS.filter(
-    (c) => !draft.standingsColumns.includes(c),
+    (c) => !draft.standingsColumns.includes(c) && (c !== 'TOTAL_DESTRUCTION' || isCoc),
   );
 
   const primaryLabel =
     RANK_BY_OPTIONS.find((o) => o.value === draft.rankBy)?.label ?? 'points';
-  const explanation = describeStandingsCriteria(
+  const explanationRaw = describeStandingsCriteria(
     primaryLabel.replace(/\s*\(.*\)$/, '').toLowerCase(),
     draft.standingsCriteria,
   );
+  const explanation = isCoc
+    ? explanationRaw
+        .replaceAll('score difference', 'star difference')
+        .replaceAll('score for', 'stars earned')
+        .replaceAll('fewest conceded', 'fewest stars conceded')
+    : explanationRaw;
 
   const placementOptions = useMemo(() => {
     const opts = placementMatchOptions(Math.max(teamCount, 2));
@@ -488,14 +504,38 @@ export function StandingsSettingsPanel({
           locked={(c) => !!STANDINGS_COLUMNS_META[c].locked}
           render={(c) => {
             const meta = STANDINGS_COLUMNS_META[c];
+            const short =
+              isCoc && c === 'SCORE_FOR'
+                ? 'Stars Earned'
+                : isCoc && c === 'SCORE_AGAINST'
+                  ? 'Stars Conceded'
+                  : isCoc && c === 'SCORE_DIFF'
+                    ? 'Difference'
+                    : meta.short;
+            const label =
+              isCoc && c === 'SCORE_FOR'
+                ? 'Stars earned'
+                : isCoc && c === 'SCORE_AGAINST'
+                  ? 'Stars conceded'
+                  : isCoc && c === 'SCORE_DIFF'
+                    ? 'Difference'
+                    : meta.label;
+            const description =
+              isCoc && c === 'SCORE_FOR'
+                ? 'Total stars earned.'
+                : isCoc && c === 'SCORE_AGAINST'
+                  ? 'Total stars conceded.'
+                  : isCoc && c === 'SCORE_DIFF'
+                    ? 'Stars earned minus stars conceded.'
+                    : meta.description;
             return (
               <div className="flex items-center gap-2">
-                <span className="w-12 rounded bg-[var(--color-line)]/40 px-1.5 py-0.5 text-center text-xs font-semibold">
-                  {meta.short}
+                <span className="min-w-12 rounded bg-[var(--color-line)]/40 px-1.5 py-0.5 text-center text-xs font-semibold">
+                  {short}
                 </span>
-                <span className="text-sm">{meta.label}</span>
+                <span className="text-sm">{label}</span>
                 <span className="hidden text-xs text-[var(--color-muted)] sm:inline">
-                  — {meta.description}
+                  — {description}
                 </span>
               </div>
             );
@@ -510,7 +550,13 @@ export function StandingsSettingsPanel({
             <option value="">Add a column…</option>
             {availableColumns.map((c) => (
               <option key={c} value={c}>
-                {STANDINGS_COLUMNS_META[c].label}
+                {isCoc && c === 'SCORE_FOR'
+                  ? 'Stars earned'
+                  : isCoc && c === 'SCORE_AGAINST'
+                    ? 'Stars conceded'
+                    : isCoc && c === 'SCORE_DIFF'
+                      ? 'Difference'
+                      : STANDINGS_COLUMNS_META[c].label}
               </option>
             ))}
           </select>

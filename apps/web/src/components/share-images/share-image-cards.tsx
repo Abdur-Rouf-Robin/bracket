@@ -335,8 +335,8 @@ export function ShareImagesModal({
   const exportId = 'share-image-export';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="max-h-[95vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-4">
+      <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
         <h3 className="font-display text-xl font-bold">{title}</h3>
         <div className="mt-4 flex justify-center">
           <ShareImageCard payload={payload} exportId={exportId} />

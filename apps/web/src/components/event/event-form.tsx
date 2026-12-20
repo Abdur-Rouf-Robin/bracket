@@ -30,6 +30,7 @@ export type EventFormValues = {
   bannerUrl: string | null;
   isPublic: boolean;
   communityId: string | null;
+  gameId: string | null;
 };
 
 function Toggle({
@@ -99,7 +100,23 @@ export function EventForm({
   const [bannerUrl, setBannerUrl] = useState(initial?.bannerUrl ?? '');
   const [isPublic, setIsPublic] = useState(initial?.isPublic ?? true);
   const [communityId, setCommunityId] = useState(initial?.communityId ?? '');
+  const [gameId, setGameId] = useState('');
   const [localError, setLocalError] = useState('');
+
+  const { data: games = [] } = useQuery({
+    queryKey: ['games'],
+    enabled: !isEdit,
+    queryFn: () => api<Array<{ id: string; name: string; category: string }>>('/games'),
+  });
+  const gamesByCategory = useMemo(() => {
+    const map = new Map<string, Array<{ id: string; name: string }>>();
+    for (const game of games) {
+      const list = map.get(game.category) ?? [];
+      list.push(game);
+      map.set(game.category, list);
+    }
+    return [...map.entries()];
+  }, [games]);
 
   useEffect(() => {
     if (!slugTouched) setSlug(slugifyEventName(name));
@@ -151,6 +168,7 @@ export function EventForm({
       bannerUrl: bannerUrl.trim() || null,
       isPublic,
       communityId: communityId || null,
+      gameId: gameId || null,
     });
   }
 
@@ -160,6 +178,20 @@ export function EventForm({
     <form onSubmit={submit} className="space-y-8">
       <section className="space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-muted)]">Basics</h2>
+        {!isEdit && (
+          <div>
+            <Label htmlFor="ev-game">Game</Label>
+            <Select
+              value={gameId}
+              onChange={setGameId}
+              placeholder="Select a game…"
+              groups={gamesByCategory.map(([category, list]) => ({
+                label: category,
+                options: list.map((game) => ({ value: game.id, label: game.name })),
+              }))}
+            />
+          </div>
+        )}
         <div>
           <Label htmlFor="ev-name">Event name</Label>
           <Input

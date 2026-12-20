@@ -18,6 +18,7 @@ export type CommunityTournamentCard = {
   startAt: string | null;
   isPublic: boolean;
   logoUrl?: string | null;
+  createdById?: string;
   createdAt: string;
   completedAt?: string | null;
   game?: { id: string; name: string } | null;

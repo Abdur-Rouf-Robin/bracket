@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-md px-6 py-16">
+      <main className="mx-auto max-w-md px-4 py-12 sm:px-6 sm:py-16">
         <h1 className="font-display text-3xl font-bold">Forgot your password?</h1>
         <p className="mt-2 text-sm text-[var(--color-muted)]">
           Enter the email on your account and we&apos;ll send you a link to choose a

@@ -72,8 +72,8 @@ export default function ManageTournamentPage() {
     if (!loading && !user) router.replace('/login');
   }, [loading, user, router]);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['tournament', slug],
+  const { data, isLoading, isFetched } = useQuery({
+    queryKey: ['tournament', slug, token ?? 'pending'],
     enabled: !!token,
     queryFn: () => api<Tournament>(`/t/${slug}`, { token }),
   });
@@ -87,10 +87,10 @@ export default function ManageTournamentPage() {
   useTournamentLive(data?.id, slug);
 
   useEffect(() => {
-    if (data && user && !data.canManage) {
+    if (isFetched && data && user && !data.canManage) {
       router.replace(`/t/${slug}`);
     }
-  }, [data, user, router, slug]);
+  }, [data, user, router, slug, isFetched]);
 
   const eventMutation = useMutation({
     mutationFn: async () => {

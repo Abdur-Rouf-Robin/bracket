@@ -1,9 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CricketInningsStatus,
   REALTIME_EVENTS,
@@ -19,12 +19,10 @@ import {
   type CricketCorrectLimitsInput,
   type CricketReassignBallInput,
   type CricketRenameOnBoardInput,
-  type CricketReplaceBatsmanInput,
   type CricketScoreboard,
   type CricketWicketType,
 } from '@bracket/shared';
-import { ArrowLeftRight, ChevronDown, CloudRain, Link2, MoreHorizontal, Settings, Undo2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { ArrowLeftRight, ChevronDown, CloudRain, MoreHorizontal, Settings, Undo2 } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -61,7 +59,7 @@ const padBtn =
   'flex h-11 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-ink)] transition active:translate-y-px disabled:opacity-40 sm:h-12';
 
 const iconBtn =
-  'inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] transition active:translate-y-px disabled:opacity-40';
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] transition active:translate-y-px disabled:opacity-40 sm:size-9';
 
 const setRow = (hot: boolean) =>
   `flex h-11 overflow-hidden rounded-xl border bg-[var(--color-surface)] ${
@@ -80,6 +78,8 @@ type TournamentProps = {
   tournament: Tournament;
   token: string;
   canEdit: boolean;
+  /** Corner score only. Used on the public site while someone else is scoring. */
+  scoreOnly?: boolean;
 };
 
 type StandaloneProps = {
@@ -87,6 +87,7 @@ type StandaloneProps = {
   slug: string;
   editToken?: string;
   canEdit: boolean;
+  scoreOnly?: boolean;
 };
 
 type Props = TournamentProps | StandaloneProps;
@@ -135,6 +136,33 @@ function bowlerOptions(
   return list;
 }
 
+function CricketScoreFloat({ children }: { children: ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setCompact(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  if (!mounted) return null;
+  if (compact) {
+    return (
+      <div className="sticky top-[calc(var(--header-h)+env(safe-area-inset-top,0px)+0.35rem)] z-30 mb-3 rounded-2xl border border-[var(--color-line)] bg-[var(--color-card)] px-3 py-2.5 text-center shadow-[var(--shadow-card)]">
+        {children}
+      </div>
+    );
+  }
+  return createPortal(
+    <div className="fixed right-3 top-[6.6rem] z-[45] w-40 rounded-2xl border border-[var(--color-line)] bg-[var(--color-card)]/95 px-3 py-2.5 text-center shadow-[var(--shadow-pop)] backdrop-blur-md">
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
 export function CricketScoreboardPanel(props: Props) {
   const router = useRouter();
   const copy = useCricketCopy();
@@ -170,6 +198,8 @@ export function CricketScoreboardPanel(props: Props) {
   const [extraOpen, setExtraOpen] = useState<'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE' | null>(null);
   const [dock, setDock] = useState<null | 'dls' | 'more'>(null);
   const [fixOpen, setFixOpen] = useState(false);
+  const [sheet, setSheet] = useState<'board' | 1 | 2>('board');
+  const [sheetPart, setSheetPart] = useState<'batting' | 'bowling'>('batting');
   const [wicketType, setWicketType] = useState<CricketWicketType>('LBW');
   const [dismissedId, setDismissedId] = useState('');
   const [fielderId, setFielderId] = useState('');
@@ -580,18 +610,8 @@ export function CricketScoreboardPanel(props: Props) {
   });
 
   const subMut = useMutation({
-    mutationFn: (body: { fromId: string; toId: string }) =>
+    mutationFn: (body: { fromId: string; toId: string; moveScore?: boolean }) =>
       api<CricketScoreboard>(`${apiBase}/substitute`, apiOpts('POST', body)),
-    onSuccess: (data) => {
-      qc.setQueryData(boardKey, data);
-      setError('');
-    },
-    onError: (e: Error) => setError(e.message),
-  });
-
-  const fixReplaceMut = useMutation({
-    mutationFn: (body: CricketReplaceBatsmanInput) =>
-      api<CricketScoreboard>(`${apiBase}/batsmen/replace`, apiOpts('POST', body)),
     onSuccess: (data) => {
       qc.setQueryData(boardKey, data);
       setError('');
@@ -853,14 +873,8 @@ export function CricketScoreboardPanel(props: Props) {
   }
 
   function showFix() {
-    setFixOpen(true);
+    setFixOpen((open) => !open);
     setDock(null);
-    requestAnimationFrame(() => {
-      const el = document.getElementById('cricket-setup');
-      if (!el) return;
-      const top = el.getBoundingClientRect().top + window.scrollY - 72;
-      window.scrollTo({ top, behavior: 'instant' });
-    });
   }
 
   function sideRoster(teamId: string): Array<{ id: string; name: string; substitute?: boolean }> {
@@ -882,29 +896,28 @@ export function CricketScoreboardPanel(props: Props) {
   }
 
   if (isLoading) {
-    return <p className="text-[var(--color-muted)]">{copy.loadingBoard}</p>;
+    return canEdit ? <p className="text-[var(--color-muted)]">{copy.loadingBoard}</p> : null;
+  }
+  if (!canEdit && !board?.configured) {
+    return null;
   }
 
-  return (
-    <div className="space-y-3">
-      {scoreInnings && (
-        <div className="sticky top-16 z-40 -mx-3 border-b border-[var(--color-line)] bg-[var(--color-card)]/95 px-3 py-2 shadow-sm backdrop-blur-md sm:fixed sm:inset-x-auto sm:right-5 sm:top-[6.6rem] sm:mx-0 sm:w-40 sm:rounded-2xl sm:border sm:px-3 sm:py-2.5 sm:text-center sm:shadow-[var(--shadow-pop)]">
-          <div className="flex items-center justify-between gap-3 sm:block">
-            <p className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-              {scoreInnings.isSuperOver ? copy.superOver : `${copy.innings} ${scoreInnings.inningsNumber}`}
-              {' · '}
-              {scoreInnings.battingTeamName}
-            </p>
-            <p className="font-display text-2xl font-bold leading-none tabular-nums sm:text-4xl">
-              {scoreInnings.runs}/{scoreInnings.wickets}
-            </p>
-            <p className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] sm:mt-1 sm:text-xs">
-              {scoreInnings.oversDisplay}
-              {inningsMaxOvers > 0 ? `/${inningsMaxOvers}` : ''} ov · RR {scoreInnings.runRate}
-            </p>
-          </div>
+  const float = scoreInnings ? (
+        <CricketScoreFloat>
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+            {scoreInnings.isSuperOver ? copy.superOver : `${copy.innings} ${scoreInnings.inningsNumber}`}
+            {' · '}
+            {scoreInnings.battingTeamName}
+          </p>
+          <p className="font-display mt-1 text-4xl font-bold leading-none tabular-nums">
+            {scoreInnings.runs}/{scoreInnings.wickets}
+          </p>
+          <p className="mt-1 font-mono text-xs text-[var(--color-muted)]">
+            {scoreInnings.oversDisplay}
+            {inningsMaxOvers > 0 ? `/${inningsMaxOvers}` : ''} ov · RR {scoreInnings.runRate}
+          </p>
           {(scoreInnings.requiredRunRate != null || scoreInnings.targetRuns != null || board?.powerplay?.active) && (
-            <p className="mt-0.5 text-right font-mono text-[10px] text-[var(--color-muted)] sm:text-center">
+            <p className="mt-0.5 font-mono text-[10px] text-[var(--color-muted)]">
               {scoreInnings.targetRuns != null && `Tgt ${scoreInnings.targetRuns}`}
               {scoreInnings.requiredRunRate != null && ` · RRR ${scoreInnings.requiredRunRate}`}
               {board?.powerplay?.active && (
@@ -915,10 +928,23 @@ export function CricketScoreboardPanel(props: Props) {
               )}
             </p>
           )}
-        </div>
-      )}
+          {(board?.innings ?? [])
+            .filter((inn) => inn.id !== scoreInnings.id && inn.status !== 'NOT_STARTED')
+            .map((inn) => (
+              <p key={inn.id} className="mt-1 truncate font-mono text-[10px] text-[var(--color-muted)]">
+                {inn.isSuperOver ? copy.superOver : `${copy.innings} ${inn.inningsNumber}`} {inn.runs}/{inn.wickets}
+              </p>
+            ))}
+        </CricketScoreFloat>
+  ) : null;
 
-      <div className="sm:pr-44">
+  if (props.scoreOnly) return float;
+
+  return (
+    <div className="space-y-3">
+      {float}
+
+      <div className="md:pr-44">
         <h2 className="font-display text-lg font-bold leading-tight sm:text-xl">
           {standalone
             ? `${board?.homeTeamName} vs ${board?.awayTeamName}`
@@ -939,30 +965,26 @@ export function CricketScoreboardPanel(props: Props) {
             {board.mvp.teamName ? ` (${board.mvp.teamName})` : ''} · {board.mvp.points}
           </p>
         )}
-        {standalone && board?.configured && (
-          <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
+          {([
+            ['board', copy.scoreboardTab],
+            [1, `${copy.innings} 1`],
+            [2, `${copy.innings} 2`],
+          ] as const).map(([id, label]) => (
             <button
+              key={id}
               type="button"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 text-xs font-semibold"
-              onClick={() => {
-                const url = `${window.location.origin}/sports/cricket/watch/${slug}`;
-                void navigator.clipboard.writeText(url).then(
-                () => toast.success(copy.linkCopied),
-                () => toast.error(copy.linkFailed),
-                );
-              }}
+              onClick={() => setSheet(id)}
+              className={`h-8 rounded-full px-3 text-xs font-semibold ${
+                sheet === id
+                  ? 'bg-white text-[#161a20]'
+                  : 'border border-[var(--color-line)] text-[var(--color-muted)]'
+              }`}
             >
-              <Link2 className="size-3.5" />
-              {copy.watchLink}
+              {label}
             </button>
-            <Link
-              href={`/sports/cricket/card/${slug}`}
-              className="inline-flex h-8 items-center rounded-lg bg-[var(--color-accent)] px-2.5 text-xs font-semibold text-[var(--color-accent-fg)]"
-            >
-              {board.innings.some((inn) => inn.status === 'COMPLETED') ? copy.shareResult : copy.scoreCard}
-            </Link>
-          </div>
-        )}
+          ))}
+        </div>
       </div>
 
       {board?.toss && (
@@ -980,31 +1002,49 @@ export function CricketScoreboardPanel(props: Props) {
         <p className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-700">{error}</p>
       )}
 
-      {canEdit && board?.configured && (
-        <div id="cricket-setup" className="space-y-2">
+      {canEdit && board?.configured && fixOpen && (
+        <>
           <button
             type="button"
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${
-              fixOpen
-                ? 'border-[var(--color-accent)] text-[var(--color-accent)]'
-                : 'border-[var(--color-line)] bg-[var(--color-surface)]'
-            }`}
-            aria-expanded={fixOpen}
-            onClick={() => {
-              setFixOpen((open) => !open);
-              setDock(null);
-            }}
+            className="fixed inset-0 z-50 bg-black/40"
+            aria-label={copy.fixSetup}
+            onClick={() => setFixOpen(false)}
+          />
+          <aside
+            id="cricket-setup"
+            className="fixed inset-x-0 bottom-0 top-[calc(var(--header-h)+env(safe-area-inset-top,0px))] z-50 w-full overflow-y-auto border-t border-[var(--color-line)] bg-[var(--color-card)] p-3 shadow-xl sm:inset-x-auto sm:right-0 sm:w-[min(100%,24rem)] sm:border-l sm:border-t-0"
           >
-            <Settings className="size-3.5" />
-            {copy.fixSetup}
-          </button>
-          {fixOpen && (
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-semibold">{copy.fixSetup}</p>
+              <button
+                type="button"
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-[var(--color-line)] text-sm"
+                aria-label={copy.fixSetup}
+                onClick={() => setFixOpen(false)}
+              >
+                ×
+              </button>
+            </div>
             <CricketFixPanel
               copy={copy}
               maxOvers={board.maxOvers}
               maxOversPerBowler={board.maxOversPerBowler}
               maxBowlersAtLimit={board.maxBowlersAtLimit}
               innings={board.innings}
+              squads={[
+                {
+                  id: homeSide,
+                  name: standalone
+                    ? (board.homeTeamName ?? '')
+                    : (match?.homeTeam?.name ?? board.homeTeamName ?? ''),
+                },
+                {
+                  id: awaySide,
+                  name: standalone
+                    ? (board.awayTeamName ?? '')
+                    : (match?.awayTeam?.name ?? board.awayTeamName ?? ''),
+                },
+              ]}
               rosterFor={rosterFor}
               extrasFor={extrasFor}
               strikeRotationMode={board.strikeRotationMode ?? 'AUTO'}
@@ -1024,12 +1064,12 @@ export function CricketScoreboardPanel(props: Props) {
               onLimits={(body) => fixLimitsMut.mutateAsync(body)}
               onCrease={(body) => batsmenMut.mutateAsync(body)}
               onRename={(body) => fixNameMut.mutateAsync(body)}
-              onReplace={(body) => fixReplaceMut.mutateAsync(body)}
               onSubstitute={(body) => subMut.mutateAsync(body)}
               onReassign={(body) => fixBallMut.mutateAsync(body)}
+              onCollapse={() => setFixOpen(false)}
             />
-          )}
-        </div>
+          </aside>
+        </>
       )}
 
       {needsSquads && (
@@ -1168,7 +1208,13 @@ export function CricketScoreboardPanel(props: Props) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => router.push(`/sports/cricket/card/${slug}`)}
+                onClick={() => {
+                  if (board?.eventId) {
+                    router.push(`/sports/cricket/events/${board.eventId}`);
+                    return;
+                  }
+                  router.push('/sports/cricket/events');
+                }}
               >
                 {copy.finishBoard}
               </Button>
@@ -1576,7 +1622,7 @@ export function CricketScoreboardPanel(props: Props) {
           )}
 
           <div className="flex items-center gap-1.5">
-            <div className="flex min-h-8 flex-1 items-center gap-1 overflow-x-auto">
+            <div className="flex min-h-11 flex-1 items-center gap-1 overflow-x-auto sm:min-h-8">
               {activeInnings.currentOverBalls.length === 0 ? (
                 <span className="text-xs text-[var(--color-muted)]">This over</span>
               ) : (
@@ -1651,7 +1697,7 @@ export function CricketScoreboardPanel(props: Props) {
             ))}
           </div>
 
-          <div className="grid grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
             {(
               [
                 ['WIDE', copy.wide],
@@ -1663,7 +1709,7 @@ export function CricketScoreboardPanel(props: Props) {
               <button
                 key={kind}
                 type="button"
-                className={`${padBtn} text-xs sm:text-sm ${extraOpen === kind ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/15' : ''}`}
+                className={`${padBtn} px-1 text-xs leading-tight sm:px-0.5 sm:text-sm ${extraOpen === kind ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/15' : ''}`}
                 onClick={() => openExtra(kind)}
                 disabled={!canRecordBall}
               >
@@ -1864,22 +1910,112 @@ export function CricketScoreboardPanel(props: Props) {
         </section>
       )}
 
+      {sheet === 'board' && (
+        <section className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4 text-[#161a20] [--color-accent:#0c7a56] [--color-ink:#161a20] [--color-line:#e4e7ec] [--color-muted:#5c6770]">
+          {scoreInnings ? (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                {scoreInnings.isSuperOver ? copy.superOver : `${copy.innings} ${scoreInnings.inningsNumber}`}
+                {' · '}
+                {scoreInnings.battingTeamName}
+                {' '}
+                {scoreInnings.runs}/{scoreInnings.wickets} ({scoreInnings.oversDisplay})
+              </p>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{copy.batting}</p>
+                <ul className="mt-1 space-y-1">
+                  {scoreInnings.batting.map((row) => (
+                    <li key={row.playerId} className="flex items-baseline justify-between gap-3 text-sm">
+                      <span>
+                        {row.playerName}
+                        <span className="mt-0.5 block text-[10px] text-neutral-500">
+                          {row.isOut
+                            ? localizeDismissal(copy, row.dismissal ?? '')
+                            : row.playerId === scoreInnings.strikerId
+                              ? copy.notOutStar
+                              : copy.notOut}
+                        </span>
+                      </span>
+                      <span className="font-mono">{row.runs} ({row.balls})</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="border-t border-neutral-200 pt-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{copy.bowling}</p>
+                <ul className="mt-1 space-y-1">
+                  {scoreInnings.bowling.map((row) => (
+                    <li key={row.playerId} className="flex items-baseline justify-between gap-3 text-sm">
+                      <span>
+                        {row.playerName}
+                        {row.playerId === scoreInnings.currentBowlerId && (
+                          <span className="ml-1 text-[10px] font-semibold text-[#0c7a56]">{copy.bowler}</span>
+                        )}
+                      </span>
+                      <span className="font-mono">{row.wickets}/{row.runs} ({row.overs})</span>
+                    </li>
+                  ))}
+                  {scoreInnings.currentBowlerId &&
+                    !scoreInnings.bowling.some((row) => row.playerId === scoreInnings.currentBowlerId) && (
+                    <li className="flex items-baseline justify-between gap-3 text-sm">
+                      <span>
+                        {rosterFor(scoreInnings.bowlingTeamId).find((player) => player.id === scoreInnings.currentBowlerId)?.name ?? copy.bowler}
+                        <span className="ml-1 text-[10px] font-semibold text-[#0c7a56]">{copy.bowler}</span>
+                      </span>
+                      <span className="font-mono">0/0 (0.0)</span>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {(board?.innings ?? [])
+                .filter((inn) => !inn.isSuperOver && inn.status !== 'NOT_STARTED')
+                .map((inn) => (
+                  <li key={inn.id} className="flex justify-between gap-3">
+                    <span>{inn.battingTeamName}</span>
+                    <span className="font-mono">{inn.runs}/{inn.wickets} ({inn.oversDisplay})</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {board?.innings.map((inn) => {
+        if (sheet === 'board' || inn.isSuperOver || inn.inningsNumber !== sheet) return null;
         const ended = endReasonLabel(copy, inn.endReason);
         return (
-        <section key={inn.id} className="gaming-card space-y-2 rounded-2xl p-3">
-          <h3 className="font-display text-sm font-bold">
+        <section key={inn.id} className="space-y-2 rounded-2xl border border-neutral-200 bg-white p-4 text-[#161a20] [--color-accent:#0c7a56] [--color-ink:#161a20] [--color-line:#e4e7ec] [--color-muted:#5c6770]">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSheetPart('batting')}
+              className={`h-8 rounded-full px-3 text-xs font-semibold ${sheetPart === 'batting' ? 'bg-[#161a20] text-white' : 'border border-neutral-300'}`}
+            >
+              {copy.batting}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheetPart('bowling')}
+              className={`h-8 rounded-full px-3 text-xs font-semibold ${sheetPart === 'bowling' ? 'bg-[#161a20] text-white' : 'border border-neutral-300'}`}
+            >
+              {copy.bowling}
+            </button>
+          </div>
+          <h3 className="font-display break-words text-sm font-bold">
             {inn.isSuperOver ? copy.superOver : `${copy.innings} ${inn.inningsNumber}`} · {inn.battingTeamName}{' '}
             <span className="font-mono text-[var(--color-accent)]">
               {inn.runs}/{inn.wickets} ({inn.oversDisplay})
             </span>
-            <span className="ml-1 text-xs font-normal text-[var(--color-muted)]">
+            <span className="mt-0.5 block text-xs font-normal text-[var(--color-muted)] sm:mt-0 sm:ml-1 sm:inline">
               RR {inn.runRate}
               {ended && ` · ${ended}`}
             </span>
           </h3>
 
-          <div className="overflow-x-auto">
+          {sheetPart === 'batting' && <div className="overflow-x-auto">
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
@@ -1947,9 +2083,9 @@ export function CricketScoreboardPanel(props: Props) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
 
-          <div className="overflow-x-auto">
+          {sheetPart === 'bowling' && <div className="overflow-x-auto">
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
@@ -1991,9 +2127,9 @@ export function CricketScoreboardPanel(props: Props) {
                   ))}
               </tbody>
             </table>
-          </div>
+          </div>}
 
-          {inn.fallOfWickets.length > 0 && (
+          {sheetPart === 'batting' && inn.fallOfWickets.length > 0 && (
             <div>
               <p className="text-xs uppercase text-[var(--color-muted)]">{copy.fallOfWickets}</p>
               <p className="mt-1 text-sm">

@@ -57,11 +57,11 @@ function TicketPageInner() {
       <div className="print:hidden">
         <SiteHeader />
       </div>
-      <main className="mx-auto max-w-2xl px-6 py-10 print:max-w-none print:px-0 print:py-0">
+      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10 print:max-w-none print:px-0 print:py-0">
         {isLoading && <div className="gaming-card h-96 animate-pulse rounded-3xl" />}
 
         {error && (
-          <div className="panel-card rounded-3xl px-6 py-16 text-center">
+          <div className="panel-card rounded-3xl px-4 py-12 sm:px-6 sm:py-16 text-center">
             <h1 className="text-2xl font-bold text-[var(--color-ink)]">
               {error instanceof ApiError && error.status === 404 ? 'Ticket not found' : 'Could not load ticket'}
             </h1>

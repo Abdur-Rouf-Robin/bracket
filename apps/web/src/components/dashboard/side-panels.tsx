@@ -8,7 +8,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
+import { adminCreateHref, isPlatformAdmin } from '@/lib/announce';
+import { useAuth } from '@/lib/auth';
 import type { AppNotification, Community, PlatformEvent, TournamentTemplate } from '@/lib/types-platform';
+import { EventListingIcons } from '@/components/listing-icons';
 import type { ReactNode } from 'react';
 
 function Panel({
@@ -137,8 +140,8 @@ export function EventsPanel({ token }: { token: string | null }) {
       ) : (
         <ul className="divide-y divide-[var(--color-line)]">
           {data.slice(0, 5).map((e) => (
-            <li key={e.id}>
-              <Link href={`/e/${e.slug}`} className="flex items-center gap-3 py-2 hover:text-[var(--color-accent)]">
+            <li key={e.id} className="flex flex-wrap items-center gap-2 py-2">
+              <Link href={`/e/${e.slug}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-[var(--color-accent)]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{e.name}</span>
                   <span className="block text-xs text-[var(--color-muted)]">
@@ -148,6 +151,7 @@ export function EventsPanel({ token }: { token: string | null }) {
                 </span>
                 <Badge variant={e.isPublished ? 'ok' : 'warning'}>{e.isPublished ? 'Published' : 'Draft'}</Badge>
               </Link>
+              <EventListingIcons id={e.id} slug={e.slug} name={e.name} ownerId={e.ownerId} />
             </li>
           ))}
         </ul>
@@ -157,6 +161,7 @@ export function EventsPanel({ token }: { token: string | null }) {
 }
 
 export function TemplatesPanel({ token }: { token: string | null }) {
+  const { user } = useAuth();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['templates'],
     enabled: !!token,
@@ -177,9 +182,11 @@ export function TemplatesPanel({ token }: { token: string | null }) {
                 <span className="block truncate text-sm font-medium">{t.name}</span>
                 {t.description && <span className="block truncate text-xs text-[var(--color-muted)]">{t.description}</span>}
               </span>
-              <Button size="sm" variant="outline" asChild>
-                <Link href={`/tournaments/new?template=${encodeURIComponent(t.id)}`}>Use</Link>
-              </Button>
+              {isPlatformAdmin(user?.role) && (
+                <Button size="sm" variant="outline" asChild>
+                  <Link href={adminCreateHref({ template: t.id })}>Use</Link>
+                </Button>
+              )}
             </li>
           ))}
         </ul>

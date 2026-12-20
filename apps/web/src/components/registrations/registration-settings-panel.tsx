@@ -203,12 +203,16 @@ export function RegistrationSettingsPanel({
             onCommit={(v) => patch({ maxParticipants: v })}
           />
           <NumberField
-            label="Players per team"
+            label="Players who can play per team"
             min={1}
             max={20}
             value={settings.playersPerTeam ?? 1}
             onCommit={(v) => patch({ playersPerTeam: v })}
-            hint={settings.playersPerTeam === 1 ? 'Solo — the form asks for a display name.' : undefined}
+            hint={
+              (settings.playersPerTeam ?? 1) === 1
+                ? 'Solo — the form asks for a display name.'
+                : `Each match result can include ${settings.playersPerTeam} players on a team. A roster can list more.`
+            }
           />
           <NumberField
             label="Substitute slots"
@@ -289,7 +293,7 @@ export function RegistrationSettingsPanel({
       <section className="panel-card space-y-4 rounded-xl p-4">
         <SectionTitle
           title="Entry fee"
-          description="Collected via Stripe Checkout when a participant submits the form."
+          description="Players pay the host, submit a payment reference, then you mark the fee paid and accept the team."
         />
         <div className="grid gap-3 sm:grid-cols-3">
           <MoneyField
@@ -309,14 +313,22 @@ export function RegistrationSettingsPanel({
             {fee > 0 ? (
               <>
                 Participants pay <span className="text-[var(--color-ink)]">{formatMoney(fee, settings.currency ?? 'USD')}</span>.
-                Requires <code>STRIPE_SECRET_KEY</code> on the server; payments are confirmed by
-                webhook (with a manual “Verify” fallback in the Registrations tab).
+                Check the payment reference in Registrations, mark it paid, then accept the team.
               </>
             ) : (
-              'Free entry. Set an amount to enable Stripe Checkout.'
+              'Free entry. Set an amount if players must pay before they are accepted.'
             )}
           </div>
         </div>
+        <FieldRow label="Payment instructions">
+          <textarea
+            defaultValue={settings.paymentInstructions ?? ''}
+            maxLength={2000}
+            placeholder="bKash / Nagad number, bank details, or how players should pay"
+            className="field-textarea mt-1 min-h-24 w-full"
+            onBlur={(e) => patch({ paymentInstructions: e.target.value.trim() || null })}
+          />
+        </FieldRow>
       </section>
 
       <section className="panel-card space-y-4 rounded-xl p-4">

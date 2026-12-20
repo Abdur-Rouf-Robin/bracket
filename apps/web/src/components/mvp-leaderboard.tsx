@@ -38,7 +38,7 @@ export function MvpLeaderboard({
       )}
 
       <div className="overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-card)]">
-        <table className="w-full text-sm">
+        <table className="mvp-table w-full text-sm">
           <thead className="bg-[var(--color-sand)]/50 text-left text-xs uppercase tracking-wider text-[var(--color-muted)]">
             <tr>
               <th className="px-3 py-2">#</th>

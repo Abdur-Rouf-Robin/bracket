@@ -379,7 +379,7 @@ function PredictionRow({
 
       <select
 
-        className="min-w-[200px] rounded-md border border-[var(--color-line)] px-2 py-1 text-sm"
+        className="min-h-11 w-full min-w-0 rounded-md border border-[var(--color-line)] px-2 py-1 text-base sm:min-h-9 sm:w-auto sm:min-w-[200px] sm:text-sm"
 
         value={value}
 

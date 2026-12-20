@@ -373,6 +373,7 @@ export const tournamentSettingsSchema = z.object({
         'SCORE_FOR',
         'SCORE_AGAINST',
         'SCORE_DIFF',
+        'TOTAL_DESTRUCTION',
         'SETS',
         'POINTS',
         'ADJUSTMENTS',
@@ -445,6 +446,8 @@ export const tournamentSettingsSchema = z.object({
   waiverText: z.string().max(8000).optional().nullable(),
   entryFeeCents: z.number().int().min(0).max(100000000).default(0),
   currency: z.string().length(3).default('USD'),
+  /** Shown on the public sign-up page so players know how to pay the host. */
+  paymentInstructions: z.string().max(2000).optional().nullable(),
   checkInOpensMinutesBefore: z.number().int().min(0).max(2880).default(60),
   /** Both sides confirm they are at the court before a score can be saved. */
   requireMatchCheckIn: z.boolean().default(false),
@@ -505,6 +508,32 @@ export function rosterLimits(
     maxRoster: Math.max(starters, maxRoster),
     minRoster: settings.requireTeamRegistration ? starters : 0,
   };
+}
+
+/** How many players one team may enter or edit on a match result. */
+export function matchResultSquadLimit(
+  settings: Pick<
+    TournamentSettings,
+    | 'playersPerTeam'
+    | 'allowSubstitutes'
+    | 'substituteSlots'
+    | 'requireTeamRegistration'
+  >,
+) {
+  return rosterLimits(settings).maxRoster;
+}
+
+/** Players who can have a result in one match: starters first, capped at the roster limit. */
+export function playingSquad<T extends { order?: number; isSub?: boolean }>(
+  players: T[],
+  max: number,
+): T[] {
+  const limit = Math.max(0, Math.floor(max));
+  if (limit === 0) return [];
+  const ordered = [...players].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const starters = ordered.filter((player) => !player.isSub);
+  const pool = starters.length > 0 ? starters : ordered;
+  return pool.slice(0, limit);
 }
 
 /** Hosts can list a full squad. Sign-up still uses `playersPerTeam`. */
@@ -668,6 +697,7 @@ const rosterPlayerSchema = z.object({
 });
 
 export const teamRosterSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
   logoUrl: z.string().url().max(2048).optional().nullable(),
   teamPhotoUrl: z.string().url().max(2048).optional().nullable(),
   fairPlayPoints: z.number().int().min(0).max(999).optional(),

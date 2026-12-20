@@ -16,6 +16,7 @@ import {
   HowItWorks,
   LiveMatches,
   LiveRail,
+  UpcomingTournaments,
   PricingTeaser,
   SportsLinks,
   Testimonials,
@@ -44,12 +45,12 @@ function Hero() {
         }}
         aria-hidden
       />
-      <div className="container-page relative grid items-center gap-10 py-16 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
+      <div className="container-page relative grid items-center gap-8 py-10 sm:gap-10 sm:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
         <div>
           <span className="badge badge-accent">
             <Sparkles className="size-3" aria-hidden /> Brackets, courts, and a live table
           </span>
-          <h1 className="font-display mt-5 text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
+          <h1 className="font-display mt-5 text-[2rem] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
             {locale === 'en' ? (
               <>
                 A live bracket
@@ -60,18 +61,18 @@ function Hero() {
               t('hero.title')
             )}
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-[var(--color-muted)]">
+          <p className="mt-5 max-w-xl text-base text-[var(--color-muted)] sm:text-lg">
             {locale === 'en'
               ? 'Share one link. Score from your phone. Courts, rest rules and blackouts stay in sync with the bracket — including ball-by-ball cricket, which the usual bracket tools do not run.'
               : t('hero.body')}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" className="gaming-glow" asChild>
-              <Link href={user ? '/tournaments/new' : '/register?next=/tournaments/new'}>
-                Create a tournament <ArrowRight />
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Button size="lg" className="gaming-glow w-full sm:w-auto" asChild>
+              <Link href={user?.role === 'ADMIN' ? '/tournaments/announce' : '/#upcoming'}>
+                {user?.role === 'ADMIN' ? 'Announce a tournament' : 'See upcoming tournaments'} <ArrowRight />
               </Link>
             </Button>
-            <Button size="lg" variant="secondary" asChild>
+            <Button size="lg" variant="secondary" className="w-full sm:w-auto" asChild>
               <Link href="/bracket-generator">
                 <Play /> Try the bracket generator
               </Link>
@@ -103,6 +104,7 @@ export default function HomePage() {
   return (
     <MarketingShell>
       <Hero />
+      <UpcomingTournaments />
       <TrustBand />
       <LiveMatches />
       <LiveRail />

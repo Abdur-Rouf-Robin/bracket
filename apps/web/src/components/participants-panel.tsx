@@ -2,10 +2,32 @@
 
 import type { Team, Tournament } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CheckInStatus } from '@bracket/shared';
+import { toast } from 'sonner';
+import { ORGANIZER_ROSTER_MAX, type CheckInStatus } from '@bracket/shared';
+
+type PlayerDraft = { key: string; id?: string; name: string };
+
+function playerDrafts(team: Team): PlayerDraft[] {
+  return (team.players ?? []).map((player) => ({
+    key: player.id,
+    id: player.id,
+    name: player.name,
+  }));
+}
 
 function formatWhen(iso: string | null) {
   if (!iso) return '';
@@ -39,11 +61,16 @@ export function ParticipantsPanel({
         playersPerTeam?: number;
         useFairPlayTiebreaker?: boolean;
         requireCheckIn?: boolean;
+        lockRosterAfterGenerate?: boolean;
+        playerNamesEditable?: boolean;
       }
     | undefined;
   const hideSeeds = settings?.hideSeedNumbers === true;
   const showFairPlay = settings?.useFairPlayTiebreaker === true;
   const requireCheckIn = settings?.requireCheckIn === true;
+  const rosterLocked =
+    settings?.lockRosterAfterGenerate === true && (tournament.matches?.length ?? 0) > 0;
+  const namesEditable = settings?.playerNamesEditable !== false;
 
   const checkInQuery = useQuery({
     queryKey: ['check-in-status', slug],
@@ -133,30 +160,30 @@ export function ParticipantsPanel({
           )}
         </div>
       )}
-      <table className="w-full min-w-[480px] text-left text-sm">
+      <table className="w-full text-left text-sm sm:min-w-[480px]">
         <thead className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/60">
           <tr>
             {!hideSeeds && (
-              <th className="px-4 py-3 font-semibold text-[var(--color-muted)]">
+              <th className="px-3 py-3 font-semibold text-[var(--color-muted)] sm:px-4">
                 Seed
               </th>
             )}
-            <th className="px-4 py-3 font-semibold text-[var(--color-muted)]">
+            <th className="px-3 py-3 font-semibold text-[var(--color-muted)] sm:px-4">
               Participant
             </th>
-            <th className="px-4 py-3 font-semibold text-[var(--color-muted)]">
+            <th className="hidden px-4 py-3 font-semibold text-[var(--color-muted)] sm:table-cell">
               Players
             </th>
-            <th className="px-4 py-3 font-semibold text-[var(--color-muted)]">
+            <th className="px-3 py-3 font-semibold text-[var(--color-muted)] sm:px-4">
               Check-in
             </th>
             {showFairPlay && (
-              <th className="px-4 py-3 font-semibold text-[var(--color-muted)]">
+              <th className="px-3 py-3 font-semibold text-[var(--color-muted)] sm:px-4">
                 Fair play
               </th>
             )}
             {canManage && token && (
-              <th className="px-4 py-3 text-right font-semibold text-[var(--color-muted)]">
+              <th className="px-3 py-3 text-right font-semibold text-[var(--color-muted)] sm:px-4">
                 Actions
               </th>
             )}
@@ -172,6 +199,8 @@ export function ParticipantsPanel({
               canManage={canManage}
               tournamentId={tournament.id}
               hasMatches={(tournament.matches?.length ?? 0) > 0}
+              rosterLocked={rosterLocked}
+              namesEditable={namesEditable}
               token={token}
               slug={slug}
             />
@@ -300,6 +329,8 @@ function ParticipantRow({
   canManage,
   tournamentId,
   hasMatches,
+  rosterLocked,
+  namesEditable,
   token,
   slug,
 }: {
@@ -309,6 +340,8 @@ function ParticipantRow({
   canManage?: boolean;
   tournamentId?: string;
   hasMatches?: boolean;
+  rosterLocked?: boolean;
+  namesEditable?: boolean;
   token?: string;
   slug?: string;
 }) {
@@ -353,8 +386,47 @@ function ParticipantRow({
         { method: 'POST', token },
       );
     },
-    onSuccess: invalidate,
-    onError: (err: Error) => alert(err.message),
+    onSuccess: () => {
+      setDeleteOpen(false);
+      toast.success('Team deleted');
+      invalidate();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [teamName, setTeamName] = useState(team.name);
+  const [playerNames, setPlayerNames] = useState<PlayerDraft[]>(() => playerDrafts(team));
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+
+  const saveTeam = useMutation({
+    mutationFn: async () => {
+      if (!token || !tournamentId) return;
+      const name = teamName.trim();
+      if (!name) throw new Error('Enter a team name');
+      const kept = playerNames.map((player) => {
+        const next = player.name.trim();
+        if (!next) throw new Error('Enter every player name');
+        if (player.id && namesEditable === false) return { id: player.id };
+        return player.id ? { id: player.id, name: next } : { name: next };
+      });
+      const players = [
+        ...removedIds.map((id) => ({ id, delete: true })),
+        ...kept,
+      ];
+      return api(`/tournaments/${tournamentId}/teams/${team.id}/media`, {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ name, players }),
+      });
+    },
+    onSuccess: () => {
+      setEditOpen(false);
+      toast.success('Team updated');
+      invalidate();
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const reinstateMutation = useMutation({
@@ -370,28 +442,31 @@ function ParticipantRow({
   });
 
   const players = team.players ?? [];
+  const playerLine = players.length
+    ? players.map((p) => (p.isCaptain ? `${p.name} (C)` : p.name)).join(', ')
+    : '—';
   const withdrawn = team.withdrawn === true;
   return (
     <tr
       className={`border-b border-[var(--color-line)] last:border-0 ${withdrawn ? 'opacity-60' : ''}`}
     >
       {!hideSeeds && (
-        <td className="px-4 py-3 font-mono text-[var(--color-muted)]">
+        <td className="px-3 py-3 font-mono text-[var(--color-muted)] sm:px-4">
           {team.seed ?? '—'}
         </td>
       )}
-      <td className="px-4 py-3">
-        <div className="flex items-center gap-2">
+      <td className="min-w-0 px-3 py-3 sm:px-4">
+        <div className="flex items-start gap-2 sm:items-center">
           {team.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={team.logoUrl}
               alt=""
-              className="size-8 rounded-full object-cover"
+              className="size-8 shrink-0 rounded-full object-cover"
             />
           ) : (
             <span
-              className="flex size-8 items-center justify-center rounded-full text-xs font-bold text-white"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
               style={{
                 backgroundColor: team.poolColor ?? 'var(--color-accent)',
               }}
@@ -399,25 +474,28 @@ function ParticipantRow({
               {team.name.slice(0, 2).toUpperCase()}
             </span>
           )}
-          <span className={`font-semibold ${withdrawn ? 'line-through' : ''}`}>{team.name}</span>
-          {withdrawn && (
-            <span
-              className="rounded-full border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-danger)]"
-              title={team.withdrawnAt ? `Withdrawn ${formatWhen(team.withdrawnAt)}` : 'Withdrawn'}
-            >
-              Withdrawn
-            </span>
-          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`font-semibold ${withdrawn ? 'line-through' : ''}`}>{team.name}</span>
+              {withdrawn && (
+                <span
+                  className="rounded-full border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-danger)]"
+                  title={team.withdrawnAt ? `Withdrawn ${formatWhen(team.withdrawnAt)}` : 'Withdrawn'}
+                >
+                  Withdrawn
+                </span>
+              )}
+            </div>
+            {players.length > 0 && (
+              <p className="mt-0.5 text-xs text-[var(--color-muted)] sm:hidden">{playerLine}</p>
+            )}
+          </div>
         </div>
       </td>
-      <td className="px-4 py-3 text-[var(--color-muted)]">
-        {players.length
-          ? players
-              .map((p) => (p.isCaptain ? `${p.name} (C)` : p.name))
-              .join(', ')
-          : '—'}
+      <td className="hidden px-4 py-3 text-[var(--color-muted)] sm:table-cell">
+        {playerLine}
       </td>
-      <td className="px-4 py-3">
+      <td className="px-3 py-3 sm:px-4">
         {withdrawn ? (
           <span className="text-xs text-[var(--color-muted)]">—</span>
         ) : team.checkedIn ? (
@@ -438,12 +516,12 @@ function ParticipantRow({
         )}
       </td>
       {showFairPlay && canManage && token ? (
-        <td className="px-4 py-3">
+        <td className="px-3 py-3 sm:px-4">
           <input
             type="number"
             min={0}
             max={999}
-            className="w-16 rounded-md border border-[var(--color-line)] px-2 py-1 text-sm"
+            className="h-11 w-16 rounded-md border border-[var(--color-line)] px-2 py-1 text-base sm:h-8 sm:text-sm"
             defaultValue={team.fairPlayPoints ?? 0}
             onBlur={(e) => {
               const v = Number(e.target.value);
@@ -455,38 +533,162 @@ function ParticipantRow({
           />
         </td>
       ) : showFairPlay ? (
-        <td className="px-4 py-3 font-mono text-[var(--color-muted)]">
+        <td className="px-3 py-3 font-mono text-[var(--color-muted)] sm:px-4">
           {team.fairPlayPoints ?? 0}
         </td>
       ) : null}
       {canManage && token && (
-        <td className="px-4 py-3 text-right">
-          {withdrawn ? (
-            <Button
-              type="button"
-              variant="secondary"
-              className="h-8 text-xs"
-              disabled={reinstateMutation.isPending}
-              onClick={() => reinstateMutation.mutate()}
-            >
-              Reinstate
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-8 text-xs text-[var(--color-danger)]"
-              disabled={withdrawMutation.isPending}
-              onClick={() => {
-                const msg = hasMatches
-                  ? `Withdraw ${team.name}? Their remaining matches will be recorded as forfeit wins for the opponents.`
-                  : `Withdraw ${team.name} from the tournament?`;
-                if (confirm(msg)) withdrawMutation.mutate();
-              }}
-            >
-              Withdraw
-            </Button>
-          )}
+        <td className="px-3 py-3 text-right sm:px-4">
+          <div className="flex items-center justify-end gap-1">
+            {withdrawn ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-8 text-xs"
+                disabled={reinstateMutation.isPending}
+                onClick={() => reinstateMutation.mutate()}
+              >
+                Reinstate
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="outline"
+                  aria-label={`Edit ${team.name}`}
+                  title="Edit"
+                  onClick={() => {
+                    setTeamName(team.name);
+                    setPlayerNames(playerDrafts(team));
+                    setRemovedIds([]);
+                    setEditOpen(true);
+                  }}
+                >
+                  <Pencil />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  className="text-[var(--color-danger)] hover:text-[var(--color-danger)]"
+                  aria-label={`Delete ${team.name}`}
+                  title="Delete"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 />
+                </Button>
+              </>
+            )}
+          </div>
+          <Dialog open={editOpen} onOpenChange={setEditOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Edit team</DialogTitle>
+                <DialogDescription>Update the team name, and add, edit, or remove players.</DialogDescription>
+              </DialogHeader>
+              <div className="mt-4 space-y-3">
+                <div>
+                  <Label htmlFor={`team-name-${team.id}`}>Team name</Label>
+                  <Input
+                    id={`team-name-${team.id}`}
+                    value={teamName}
+                    onChange={(e) => setTeamName(e.target.value)}
+                  />
+                </div>
+                {playerNames.map((player, index) => (
+                  <div key={player.key}>
+                    <Label htmlFor={`player-${player.key}`}>Player {index + 1}</Label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <Input
+                        id={`player-${player.key}`}
+                        value={player.name}
+                        disabled={rosterLocked || namesEditable === false}
+                        onChange={(e) =>
+                          setPlayerNames((current) =>
+                            current.map((row) =>
+                              row.key === player.key ? { ...row, name: e.target.value } : row,
+                            ),
+                          )
+                        }
+                      />
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        className="text-[var(--color-danger)] hover:text-[var(--color-danger)]"
+                        aria-label={`Remove player ${index + 1}`}
+                        title="Remove player"
+                        disabled={rosterLocked}
+                        onClick={() => {
+                          setPlayerNames((current) => current.filter((row) => row.key !== player.key));
+                          if (player.id) {
+                            setRemovedIds((current) =>
+                              current.includes(player.id!) ? current : [...current, player.id!],
+                            );
+                          }
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={rosterLocked || playerNames.length >= ORGANIZER_ROSTER_MAX}
+                  onClick={() =>
+                    setPlayerNames((current) => [
+                      ...current,
+                      { key: `new-${Date.now()}-${current.length}`, name: '' },
+                    ])
+                  }
+                >
+                  <Plus />
+                  Add player
+                </Button>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="secondary" onClick={() => setEditOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={saveTeam.isPending}
+                  onClick={() => saveTeam.mutate()}
+                >
+                  {saveTeam.isPending ? 'Saving…' : 'Save'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+            <DialogContent size="sm">
+              <DialogHeader>
+                <DialogTitle>Delete {team.name}?</DialogTitle>
+                <DialogDescription>
+                  {hasMatches
+                    ? 'This team leaves the tournament. Remaining matches are recorded as wins for the opponents.'
+                    : 'This team is removed from the tournament.'}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={withdrawMutation.isPending}
+                  onClick={() => withdrawMutation.mutate()}
+                >
+                  {withdrawMutation.isPending ? 'Deleting…' : 'Delete'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </td>
       )}
     </tr>

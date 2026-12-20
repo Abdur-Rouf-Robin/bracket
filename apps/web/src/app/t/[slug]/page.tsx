@@ -12,12 +12,13 @@ import { TournamentSectionNav } from '@/components/tournament-section-nav';
 import { TournamentTabContent } from '@/components/tournament-tab-content';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
+import { CricketScoreboardPanel } from '@/components/cricket-scoreboard';
 import { LiveListingButton } from '@/components/live-listing-button';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Tournament } from '@/lib/types';
-import type { TournamentMvpRow } from '@bracket/shared';
+import { profileForGameName, type TournamentMvpRow } from '@bracket/shared';
 import { buildNavItems, parseTournamentNav } from '@/lib/tournament-nav';
 import { useCricketCopy } from '@/lib/cricket-copy';
 import { useLocale } from '@/lib/locale';
@@ -106,6 +107,13 @@ export default function PublicTournamentPage() {
     });
   };
 
+  const cricketMatch =
+    data && profileForGameName(data.game?.name ?? '')?.matchEntry === 'cricket'
+      ? data.matches.find((m) => m.status === 'IN_PROGRESS' || m.status === 'LIVE') ??
+        data.matches.find((m) => m.homeScore != null || m.awayScore != null) ??
+        null
+      : null;
+
   // Viewer owns a participant entry that hasn't checked in yet.
   const canCheckIn =
     !!user &&
@@ -141,6 +149,15 @@ export default function PublicTournamentPage() {
         )}
         {data && (
           <TournamentPasswordGate tournament={data}>
+            {cricketMatch && (
+              <CricketScoreboardPanel
+                match={cricketMatch}
+                tournament={data}
+                token={token ?? ''}
+                canEdit={false}
+                scoreOnly
+              />
+            )}
             <TournamentHero
               tournament={data}
               mode="public"
@@ -173,7 +190,7 @@ export default function PublicTournamentPage() {
               activeSub={sub}
             />
 
-            <div className="mt-6 min-w-0">
+            <div className="mt-6 min-w-0 scroll-mt-[calc(var(--header-h)+5.5rem)]">
               <TournamentTabContent
                 tournament={data}
                 tab={tab}

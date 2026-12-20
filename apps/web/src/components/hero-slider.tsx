@@ -22,7 +22,7 @@ const SLIDES: HeroSlide[] = [
     title: 'Single & double elimination',
     subtitle: 'Seed teams, run knockouts, and share match cards when results land.',
     badge: 'Knockout',
-    cta: { label: 'Start a tournament', href: '/tournaments/new' },
+    cta: { label: 'See upcoming tournaments', href: '/#upcoming' },
     gradient:
       'linear-gradient(135deg, #0d1b2a 0%, #1b263b 35%, #415a77 70%, #26bbff 120%)',
   },
@@ -32,7 +32,7 @@ const SLIDES: HeroSlide[] = [
     title: 'Swiss, round robin & groups',
     subtitle: 'Pick your format, shuffle pools by color, and auto-advance to finals.',
     badge: 'Formats',
-    cta: { label: 'Explore formats', href: '/tournaments/new' },
+    cta: { label: 'Explore formats', href: '/formats/single-elimination' },
     gradient:
       'linear-gradient(135deg, #1a0a2e 0%, #3d1f5c 40%, #7c5cff 85%, #c084fc 120%)',
   },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { EventResult, Match, Standing, Tournament } from '@/lib/types';
 import type { StandingAdjustment } from '@/lib/types-platform';
@@ -10,6 +10,7 @@ import {
   RANK_BY_OPTIONS,
   STANDINGS_COLUMNS_META,
   describeStandingsCriteria,
+  profileForGameName,
   resolveRoundLabel,
   type StandingsColumn,
   type StandingsCriterion,
@@ -490,20 +491,20 @@ function MatchList({ matches, settings }: { matches: Match[]; settings?: Tournam
   const totalRounds = matches.length ? Math.max(...matches.map((m) => m.round)) : 1;
   return (
     <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] text-[var(--color-ink)]">
-      <table className="w-full text-sm">
+      <table className="match-list-table w-full text-sm">
         <thead className="bg-[var(--color-surface)] text-left text-[var(--color-ink)]">
           <tr>
-            <th className="px-3 py-2">Round</th>
-            <th className="px-3 py-2">Team 1</th>
-            <th className="px-3 py-2">Score</th>
-            <th className="px-3 py-2">Team 2</th>
-            <th className="px-3 py-2">Status</th>
+            <th className="px-2 py-2 sm:px-3">Round</th>
+            <th className="px-2 py-2 sm:px-3">Team 1</th>
+            <th className="px-2 py-2 sm:px-3">Score</th>
+            <th className="px-2 py-2 sm:px-3">Team 2</th>
+            <th className="hidden px-3 py-2 sm:table-cell">Status</th>
           </tr>
         </thead>
         <tbody>
           {matches.map((m) => (
             <tr key={m.id} className="border-t border-[var(--color-line)]">
-              <td className="px-3 py-2">
+              <td className="px-2 py-2 sm:px-3">
                 {settings?.showCustomRoundLabels
                   ? resolveRoundLabel(m.round, settings, totalRounds)
                   : m.round}
@@ -511,8 +512,8 @@ function MatchList({ matches, settings }: { matches: Match[]; settings?: Tournam
                   <span className="ml-1 text-[10px] text-[var(--color-muted)]">leg {m.legNumber}</span>
                 ) : null}
               </td>
-              <td className="px-3 py-2 font-medium">{teamLabel(m, 'home', showSeeds)}</td>
-              <td className="px-3 py-2 tabular-nums">
+              <td className="max-w-[7.5rem] px-2 py-2 font-medium sm:max-w-none sm:px-3">{teamLabel(m, 'home', showSeeds)}</td>
+              <td className="px-2 py-2 tabular-nums sm:px-3">
                 {m.status === 'COMPLETED' ? (
                   m.sets && m.sets.length ? (
                     <span title={formatMatchScore(m)}>
@@ -528,8 +529,8 @@ function MatchList({ matches, settings }: { matches: Match[]; settings?: Tournam
                   '—'
                 )}
               </td>
-              <td className="px-3 py-2 font-medium">{teamLabel(m, 'away', showSeeds)}</td>
-              <td className="px-3 py-2 text-[var(--color-muted)]">{m.status}</td>
+              <td className="max-w-[7.5rem] px-2 py-2 font-medium sm:max-w-none sm:px-3">{teamLabel(m, 'away', showSeeds)}</td>
+              <td className="hidden px-3 py-2 text-[var(--color-muted)] sm:table-cell">{m.status}</td>
             </tr>
           ))}
         </tbody>
@@ -761,8 +762,9 @@ function resolveColumns(input: {
   isSwiss: boolean;
   hasAdjustments: boolean;
   isCricket: boolean;
+  isCoc: boolean;
 }): StandingsColumn[] {
-  const { settings, isEvent, isSwiss, hasAdjustments, isCricket } = input;
+  const { settings, isEvent, isSwiss, hasAdjustments, isCricket, isCoc } = input;
   if (isEvent) return ['RANK', 'TEAM', 'PLAYED', 'SCORE_FOR', 'POINTS'];
   const explicit = settings.standingsColumns as StandingsColumn[] | undefined;
   let cols: StandingsColumn[] = explicit && explicit.length ? [...explicit] : [...DEFAULT_STANDINGS_COLUMNS];
@@ -781,9 +783,39 @@ function resolveColumns(input: {
       cols.splice(at === -1 ? cols.length : at, 0, 'HOME', 'AWAY');
     }
   }
+  if (isCoc && !cols.includes('TOTAL_DESTRUCTION')) {
+    const at = cols.indexOf('POINTS');
+    cols.splice(at === -1 ? cols.length : at, 0, 'TOTAL_DESTRUCTION');
+  }
+  if (!isCoc) cols = cols.filter((col) => col !== 'TOTAL_DESTRUCTION');
   if (!cols.includes('RANK')) cols = ['RANK', ...cols];
   if (!cols.includes('TEAM')) cols.splice(1, 0, 'TEAM');
   return [...new Set(cols)];
+}
+
+function matchDestruction(match: Match, teamId: string): number | null {
+  const stored =
+    match.homeTeamId === teamId
+      ? match.homePercent
+      : match.awayTeamId === teamId
+        ? match.awayPercent
+        : null;
+  if (stored != null) return stored;
+  const stats = (match.playerStats ?? []).filter((stat) => stat.teamId === teamId);
+  if (!stats.length) return null;
+  const sum = stats.reduce((total, stat) => total + (stat.points ?? 0), 0);
+  return Math.round((sum / stats.length) * 100) / 100;
+}
+
+function teamTotalDestruction(matches: Match[], teamId: string): number {
+  let total = 0;
+  for (const match of matches) {
+    if (match.status !== 'COMPLETED' && match.status !== 'PROVISIONAL') continue;
+    if (match.homeTeamId !== teamId && match.awayTeamId !== teamId) continue;
+    const value = matchDestruction(match, teamId);
+    if (value != null) total += value;
+  }
+  return Math.round(total * 100) / 100;
 }
 
 function primaryRankLabel(settings: TournamentSettings, isCricket: boolean): string {
@@ -827,6 +859,41 @@ function effectiveCriteria(settings: TournamentSettings, isSwiss: boolean, isCri
   return list;
 }
 
+function StandingsTableScroll({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [canScroll, setCanScroll] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setCanScroll(el.scrollWidth - el.clientWidth > 4);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    const table = el.querySelector('table');
+    if (table) ro.observe(table);
+    window.addEventListener('resize', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className="table-scroll mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] text-[var(--color-ink)]"
+    >
+      {canScroll ? (
+        <p className="px-3 pt-2 text-[11px] text-[var(--color-muted)] sm:hidden">
+          Swipe sideways for more columns
+        </p>
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
 export function StandingsTable({
   tournament,
   showFootnote = true,
@@ -839,6 +906,7 @@ export function StandingsTable({
   const isCricket =
     settings.rankBy === 'NET_RUN_RATE' ||
     !!tournament.game?.name?.toLowerCase().includes('cricket');
+  const isCoc = profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'coc-war';
   const isSwiss = tournament.format === 'SWISS';
   const isTime = tournament.format === 'TIME_TRIAL';
   const isEvent =
@@ -854,8 +922,8 @@ export function StandingsTable({
     ((settings.standingsColumns as string[] | undefined)?.includes('ADJUSTMENTS') ?? false);
 
   const columns = useMemo(
-    () => resolveColumns({ settings, isEvent, isSwiss, hasAdjustments, isCricket }),
-    [settings, isEvent, isSwiss, hasAdjustments, isCricket],
+    () => resolveColumns({ settings, isEvent, isSwiss, hasAdjustments, isCricket, isCoc }),
+    [settings, isEvent, isSwiss, hasAdjustments, isCricket, isCoc],
   );
 
   const adjustmentsQuery = useQuery({
@@ -901,19 +969,33 @@ export function StandingsTable({
     ? 'Best time'
     : isCricket
       ? 'Runs'
-      : (settings.rankBy ?? '').startsWith('GAME_SET') || (settings.rankBy ?? '').startsWith('POINTS')
-        ? 'For'
-        : STANDINGS_COLUMNS_META.SCORE_FOR.short;
+      : isCoc
+        ? 'Stars Earned'
+        : (settings.rankBy ?? '').startsWith('GAME_SET') || (settings.rankBy ?? '').startsWith('POINTS')
+          ? 'For'
+          : STANDINGS_COLUMNS_META.SCORE_FOR.short;
   const paLabel = isCricket
     ? 'Runs ag'
-    : (settings.rankBy ?? '').startsWith('GAME_SET') || (settings.rankBy ?? '').startsWith('POINTS')
-      ? 'Ag'
-      : STANDINGS_COLUMNS_META.SCORE_AGAINST.short;
+    : isCoc
+      ? 'Stars Conceded'
+      : (settings.rankBy ?? '').startsWith('GAME_SET') || (settings.rankBy ?? '').startsWith('POINTS')
+        ? 'Ag'
+        : STANDINGS_COLUMNS_META.SCORE_AGAINST.short;
+  const diffLabel = isCoc ? 'Difference' : STANDINGS_COLUMNS_META.SCORE_DIFF.short;
 
   const header = (col: StandingsColumn) => {
     if (col === 'SCORE_FOR') return pfLabel;
     if (col === 'SCORE_AGAINST') return paLabel;
+    if (col === 'SCORE_DIFF') return diffLabel;
     return STANDINGS_COLUMNS_META[col].short;
+  };
+
+  const columnTitle = (col: StandingsColumn) => {
+    if (!isCoc) return STANDINGS_COLUMNS_META[col].description;
+    if (col === 'SCORE_FOR') return 'Total stars earned.';
+    if (col === 'SCORE_AGAINST') return 'Total stars conceded.';
+    if (col === 'SCORE_DIFF') return 'Stars earned minus stars conceded.';
+    return STANDINGS_COLUMNS_META[col].description;
   };
 
   const cell = (col: StandingsColumn, s: Standing) => {
@@ -955,6 +1037,10 @@ export function StandingsTable({
         return s.pointsAgainst;
       case 'SCORE_DIFF':
         return <span className="tabular-nums">{signed(s.pointsFor - s.pointsAgainst)}</span>;
+      case 'TOTAL_DESTRUCTION': {
+        const teamId = s.teamId ?? s.team.id;
+        return `${teamTotalDestruction(tournament.matches, teamId)}%`;
+      }
       case 'SETS':
         return (
           <span className="tabular-nums" title="Sets won – lost">
@@ -1015,13 +1101,19 @@ export function StandingsTable({
     }
   };
 
-  const footnote =
+  const footnoteRaw =
     showFootnote && !isEvent
       ? describeStandingsCriteria(
           primaryRankLabel(settings, isCricket),
           effectiveCriteria(settings, isSwiss, isCricket),
         )
       : null;
+  const footnote = footnoteRaw && isCoc
+    ? footnoteRaw
+        .replaceAll('score difference', 'star difference')
+        .replaceAll('score for', 'stars earned')
+        .replaceAll('fewest conceded', 'fewest stars conceded')
+    : footnoteRaw;
 
   const rowsFor = (groupId: string | null) => {
     if (!isGroups) return tournament.standings;
@@ -1079,15 +1171,16 @@ export function StandingsTable({
             {(!useTabs || activeGroup === 'ALL') && (
               <h3 className="font-display text-lg font-semibold">{g.name}</h3>
             )}
-            <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] text-[var(--color-ink)]">
-              <table className="w-full text-sm">
+            <StandingsTableScroll>
+              <table className="standings-table w-full text-sm">
                 <thead className="bg-[var(--color-surface)] text-left text-[var(--color-ink)]">
                   <tr>
                     {columns.map((col) => (
                       <th
                         key={col}
+                        data-col={col}
                         className={`px-3 py-2 ${col === 'TEAM' ? '' : 'whitespace-nowrap'}`}
-                        title={STANDINGS_COLUMNS_META[col].description}
+                        title={columnTitle(col)}
                       >
                         {header(col)}
                       </th>
@@ -1108,7 +1201,7 @@ export function StandingsTable({
                         title={advancing ? 'Advances to the knockout stage' : undefined}
                       >
                         {columns.map((col) => (
-                          <td key={col} className={`px-3 py-2 ${col === 'TEAM' ? '' : 'tabular-nums'}`}>
+                          <td key={col} data-col={col} className={`px-3 py-2 ${col === 'TEAM' ? '' : 'tabular-nums'}`}>
                             {cell(col, s)}
                           </td>
                         ))}
@@ -1117,7 +1210,7 @@ export function StandingsTable({
                   })}
                 </tbody>
               </table>
-            </div>
+            </StandingsTableScroll>
             {advancePerGroup > 0 && (
               <p className="mt-1 text-[11px] text-[var(--color-muted)]">
                 Top {advancePerGroup} advance to the knockout stage.

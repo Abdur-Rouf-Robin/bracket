@@ -112,7 +112,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-md px-6 py-16">
+      <main className="mx-auto max-w-md px-4 py-12 sm:px-6 sm:py-16">
         <h1 className="font-display text-3xl font-bold">Choose a new password</h1>
         <p className="mt-2 text-sm text-[var(--color-muted)]">
           Use at least 8 characters. You&apos;ll be signed out of other sessions.

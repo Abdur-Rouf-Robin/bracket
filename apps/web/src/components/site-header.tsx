@@ -62,11 +62,15 @@ type NavLink = { label: string; href: string; description?: string; icon?: React
 type NavGroup = { label: string; items: NavLink[] };
 
 export const CREATE_LINKS: NavLink[] = [
-  { label: 'Tournament', href: '/tournaments/new', description: 'Brackets, groups, Swiss & more', icon: <Trophy className="size-4" /> },
+  { label: 'Tournament', href: '/tournaments/announce', description: 'Announce an upcoming event for player entry', icon: <Trophy className="size-4" /> },
   { label: 'Community', href: '/communities/new', description: 'Your club, league or org', icon: <Users className="size-4" /> },
   { label: 'Event', href: '/events/new', description: 'Multi-tournament events & tickets', icon: <CalendarDays className="size-4" /> },
   { label: 'Quick bracket', href: '/bracket-generator', description: 'No account needed', icon: <Zap className="size-4" /> },
 ];
+
+function createLinksFor(isAdmin: boolean): NavLink[] {
+  return CREATE_LINKS.filter((item) => item.href !== '/tournaments/announce' || isAdmin);
+}
 
 export const SCOREBOARD_LINKS: NavLink[] = [
   { label: 'Events', href: '/sports/cricket/events', description: 'Name an event, then open the scoreboard', icon: <ClipboardList className="size-4" /> },
@@ -101,13 +105,13 @@ const FIND_LINKS: NavLink[] = [
   { label: 'Games', href: '/games', icon: <Gamepad2 className="size-4" /> },
 ];
 
-const NAV_GROUPS: NavGroup[] = [
-  { label: 'Create', items: CREATE_LINKS },
-  { label: 'Scoreboard', items: SCOREBOARD_LINKS },
+const SECTION_LINKS = [
+  { href: '/events', key: 'nav.event' as const, match: (p: string) => p.startsWith('/events') || p.startsWith('/e/') },
+  { href: '/browse', key: 'nav.tournament' as const, match: (p: string) => p.startsWith('/browse') || p.startsWith('/search') || p.startsWith('/t/') || p.startsWith('/tournaments') },
+  { href: '/communities', key: 'nav.community' as const, match: (p: string) => p.startsWith('/communities') || p.startsWith('/c/') },
 ];
 
 const TOP_LINKS: NavLink[] = [
-  { label: 'Find', href: '/browse' },
   { label: 'Pricing', href: '/pricing' },
   { label: 'Help', href: '/help' },
 ];
@@ -171,7 +175,7 @@ function GlobalSearch({ className, autoFocus }: { className?: string; autoFocus?
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search tournaments, communities…"
         aria-label="Search"
-        className="h-9 w-full rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] pl-9 pr-3 text-sm text-[var(--color-ink)] outline-none transition placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)]/50 focus:ring-2 focus:ring-[var(--color-accent)]/30"
+        className="h-11 w-full rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] pl-9 pr-3 text-base text-[var(--color-ink)] outline-none transition placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)]/50 focus:ring-2 focus:ring-[var(--color-accent)]/30 sm:h-9 sm:text-sm"
       />
     </form>
   );
@@ -382,7 +386,7 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
           <li key={i.href}>
             <Link
               href={i.href}
-              className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
+              className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
             >
               {i.icon && <span className="text-[var(--color-accent)]">{i.icon}</span>}
               {i.label}
@@ -425,7 +429,7 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
             <ul className="mt-1 space-y-0.5">
               {sportLedgerLinks('cricket', pathname ?? '').map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                  <Link href={item.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
                     {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
                     {item.label}
                   </Link>
@@ -436,7 +440,7 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
             <ul className="mt-1 space-y-0.5">
               {sportLedgerLinks('football', pathname ?? '').map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                  <Link href={item.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
                     {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
                     {item.label}
                   </Link>
@@ -447,7 +451,7 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
             <ul className="mt-1 space-y-0.5">
               {badmintonLinks(pathname ?? '').map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                  <Link href={item.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
                     {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
                     {item.label}
                   </Link>
@@ -467,8 +471,13 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
               { label: 'Developer', href: '/settings/developer', icon: <Code2 className="size-4" /> },
               ...(isAdmin ? [{ label: 'Admin', href: '/admin', icon: <Shield className="size-4" /> }] : []),
             ])}
-          {section('Create', CREATE_LINKS)}
-          {section(t('nav.scoreboard'), SCOREBOARD_LINKS)}
+          {section('Browse', [
+            { label: t('nav.event'), href: '/events', icon: <CalendarDays className="size-4" /> },
+            { label: t('nav.tournament'), href: '/browse', icon: <Trophy className="size-4" /> },
+            { label: t('nav.community'), href: '/communities', icon: <Users className="size-4" /> },
+          ])}
+          {section('Create', createLinksFor(isAdmin))}
+          {section('Scoreboards', SCOREBOARD_LINKS)}
           {section('Find', FIND_LINKS)}
           {section('More', [
             { label: 'Pricing', href: '/pricing', icon: <CreditCard className="size-4" /> },
@@ -509,27 +518,41 @@ export function SiteHeader({ className }: { className?: string }) {
     <div className="sticky top-0 z-50">
     <header
       className={cn(
-        'glass border-b border-[var(--color-line)]',
+        'glass border-b border-[var(--color-line)] pt-[env(safe-area-inset-top,0px)]',
         className,
       )}
     >
-      <div className="container-page flex h-16 items-center gap-2">
+      <div className="container-page flex h-14 items-center gap-2 sm:h-16">
         <Link
           href="/"
-          className="font-display mr-2 inline-flex items-center gap-2 text-xl font-bold tracking-tight text-[var(--color-ink)]"
+          className="font-display mr-1 inline-flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight text-[var(--color-ink)] sm:mr-2 sm:text-xl"
           aria-label="Bracket home"
         >
-          <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--color-accent)] to-[var(--color-accent-glow)] text-[var(--color-accent-fg)] shadow-sm">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--color-accent)] to-[var(--color-accent-glow)] text-[var(--color-accent-fg)] shadow-sm">
             <Trophy className="size-4" aria-hidden />
           </span>
-          <span>
+          <span className="truncate">
             Bracket
           </span>
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-0.5 lg:flex">
-          <NavDropdown group={{ ...NAV_GROUPS[0]!, label: t('nav.create') }} />
-          <NavDropdown group={{ ...NAV_GROUPS[1]!, label: t('nav.scoreboard') }} />
+          {SECTION_LINKS.map((section) => {
+            const active = section.match(pathname);
+            return (
+              <Link
+                key={section.href}
+                href={section.href}
+                className={cn(
+                  'inline-flex h-9 items-center rounded-md px-3 text-sm font-medium transition hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)]',
+                  active ? 'text-[var(--color-ink)]' : 'text-[var(--color-muted)]',
+                )}
+              >
+                {t(section.key)}
+              </Link>
+            );
+          })}
+          <NavDropdown group={{ label: t('nav.create'), items: createLinksFor(user?.role === 'ADMIN') }} />
           <CostingMenu />
           {TOP_LINKS.map((l) => {
             const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
@@ -548,7 +571,7 @@ export function SiteHeader({ className }: { className?: string }) {
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <GlobalSearch className="hidden w-56 xl:block 2xl:w-72" />
           <Button variant="ghost" size="icon" aria-label="Search" className="xl:hidden" asChild>
             <Link href="/search"><Search /></Link>
@@ -557,9 +580,15 @@ export function SiteHeader({ className }: { className?: string }) {
           {showUser ? (
             <>
               <NotificationBell />
-              <Button size="sm" className="hidden md:inline-flex" asChild>
-                <Link href="/tournaments/new"><Plus /> New</Link>
-              </Button>
+              {user?.role === 'ADMIN' ? (
+                <Button size="sm" className="hidden md:inline-flex" asChild>
+                  <Link href="/tournaments/announce"><Plus /> Announce</Link>
+                </Button>
+              ) : (
+                <Button size="sm" variant="secondary" className="hidden md:inline-flex" asChild>
+                  <Link href="/#upcoming">Upcoming</Link>
+                </Button>
+              )}
               <UserMenu />
             </>
           ) : (

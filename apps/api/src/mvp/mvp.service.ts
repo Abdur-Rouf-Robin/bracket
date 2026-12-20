@@ -4,6 +4,8 @@ import {
   computeTournamentMvpLeaderboard,
   mvpWeightsSchema,
   resolveMatchMvp,
+  matchResultSquadLimit,
+  playingSquad,
   tournamentSettingsSchema,
   type PlayerMatchStatsInput,
   type TournamentMvpRow,
@@ -33,6 +35,36 @@ export class MvpService {
     await this.prisma.matchPlayerStat.deleteMany({ where: { matchId } });
 
     if (!settings.enableMvp) {
+      if (input.playerStats.length > 0) {
+        const listed = await this.prisma.teamPlayer.findMany({
+          where: { id: { in: input.playerStats.map((stat) => stat.playerId) } },
+        });
+        const listedById = new Map(listed.map((player) => [player.id, player]));
+        for (const stat of input.playerStats) {
+          const player = listedById.get(stat.playerId);
+          if (!player) throw new BadRequestException(`Unknown player ${stat.playerId}`);
+          if (stat.teamId !== player.teamId) {
+            throw new BadRequestException('Player team mismatch');
+          }
+          await this.prisma.matchPlayerStat.create({
+            data: {
+              matchId,
+              playerId: stat.playerId,
+              teamId: stat.teamId,
+              goals: stat.goals ?? 0,
+              assists: stat.assists ?? 0,
+              points: stat.points ?? 0,
+              kills: stat.kills ?? 0,
+              deaths: stat.deaths ?? 0,
+              yellowCards: stat.yellowCards ?? 0,
+              redCards: stat.redCards ?? 0,
+              rating: stat.rating ?? null,
+              mvpScore: 0,
+              isMvp: false,
+            },
+          });
+        }
+      }
       await this.prisma.match.update({
         where: { id: matchId },
         data: { mvpPlayerId: null },
@@ -50,10 +82,21 @@ export class MvpService {
     });
     const playerMap = new Map(players.map((p) => [p.id, p]));
 
+    const squadLimit = matchResultSquadLimit(settings);
+    const eligible = [
+      ...playingSquad(
+        players.filter((player) => player.teamId === input.homeTeamId),
+        squadLimit,
+      ),
+      ...playingSquad(
+        players.filter((player) => player.teamId === input.awayTeamId),
+        squadLimit,
+      ),
+    ];
     const statsInput =
       input.playerStats.length > 0
         ? input.playerStats
-        : players.map((p) => ({
+        : eligible.map((p) => ({
             playerId: p.id,
             teamId: p.teamId,
             goals: 0,

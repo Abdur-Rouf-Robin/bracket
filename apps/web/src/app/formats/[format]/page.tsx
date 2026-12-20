@@ -33,30 +33,30 @@ export default async function FormatPage({ params }: { params: Promise<Params> }
   if (!page) notFound();
 
   const others = FORMAT_PAGES.filter((f) => f.slug !== page.slug);
-  const createHref = `/tournaments/new?format=${encodeURIComponent(page.apiFormat)}`;
+  const createHref = '/#upcoming';
 
   return (
     <MarketingShell>
       <section className="relative overflow-hidden border-b border-[var(--color-line)]">
         <div className="hero-grid pointer-events-none absolute inset-0" aria-hidden />
-        <div className="container-page relative py-16">
+        <div className="container-page relative py-10 sm:py-16">
           <Breadcrumbs items={[{ label: 'Formats', href: '/formats/single-elimination' }, { label: page.name }]} />
           <div className="mt-6 grid items-center gap-10 lg:grid-cols-2">
             <div>
               <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-accent)]">Format</p>
-              <h1 className="font-display mt-2 text-4xl font-bold tracking-tight md:text-5xl">{page.name}</h1>
-              <p className="mt-3 text-xl text-[var(--color-muted)]">{page.tagline}</p>
+              <h1 className="font-display mt-2 text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">{page.name}</h1>
+              <p className="mt-3 text-lg text-[var(--color-muted)] sm:text-xl">{page.tagline}</p>
               <p className="mt-4 max-w-xl text-[var(--color-muted)]">{page.intro}</p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button size="lg" className="gaming-glow" asChild>
-                  <Link href={createHref}>Create a {page.name.toLowerCase()} tournament <ArrowRight /></Link>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Button size="lg" className="gaming-glow w-full sm:w-auto" asChild>
+                  <Link href={createHref}>See upcoming tournaments <ArrowRight /></Link>
                 </Button>
-                <Button size="lg" variant="secondary" asChild>
+                <Button size="lg" variant="secondary" className="w-full sm:w-auto" asChild>
                   <Link href="/bracket-generator">Quick bracket</Link>
                 </Button>
               </div>
             </div>
-            <div className="card flex items-start gap-4 p-6">
+            <div className="card flex items-start gap-4 p-4 sm:p-6">
               <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent)]/12 text-[var(--color-accent)]">
                 <Sigma className="size-5" aria-hidden />
               </span>
@@ -71,14 +71,14 @@ export default async function FormatPage({ params }: { params: Promise<Params> }
         </div>
       </section>
 
-      <section className="container-page py-16">
+      <section className="container-page py-10 sm:py-16">
         <SectionHeading align="left" eyebrow="Live demo" title={`An 8-team ${page.name.toLowerCase()} bracket`} description="Generated in your browser by the same engine that powers every tournament on Bracket." />
         <div className="mt-8">
           <FormatDemo format={page.preview} />
         </div>
       </section>
 
-      <section className="border-y border-[var(--color-line)] bg-[var(--color-surface)]/30 py-16">
+      <section className="border-y border-[var(--color-line)] bg-[var(--color-surface)]/30 py-10 sm:py-16">
         <div className="container-page grid gap-10 lg:grid-cols-2">
           <div>
             <h2 className="font-display text-2xl font-bold">How it works</h2>
@@ -105,14 +105,14 @@ export default async function FormatPage({ params }: { params: Promise<Params> }
         </div>
       </section>
 
-      <section className="container-page py-16">
+      <section className="container-page py-10 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
           <SectionHeading align="left" eyebrow="FAQ" title={`${page.name} questions`} />
           <Faq items={page.faq} />
         </div>
       </section>
 
-      <section className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/30 py-16">
+      <section className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/30 py-10 sm:py-16">
         <div className="container-page">
           <SectionHeading title="Other formats" />
           <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

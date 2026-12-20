@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { COMMUNITY_SORT_OPTIONS, COUNTRY_OPTIONS, type CommunitySort } from '@bracket/shared';
+import { ChangeGame, GamePicker } from '@/components/game-picker';
 import { SiteHeader } from '@/components/site-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,7 +50,18 @@ const ROLE_GROUPS: { key: string; label: string; match: (c: MyCommunity) => bool
 ];
 
 export default function CommunitiesPage() {
+  return (
+    <Suspense fallback={null}>
+      <CommunitiesInner />
+    </Suspense>
+  );
+}
+
+function CommunitiesInner() {
   const { token, user } = useAuth();
+  const searchParams = useSearchParams();
+  const gameParam = searchParams.get('game');
+  const mineOnly = searchParams.get('mine') === '1';
   const [q, setQ] = useState('');
   const [game, setGame] = useState('');
   const [country, setCountry] = useState('');
@@ -58,7 +71,8 @@ export default function CommunitiesPage() {
 
   const params = new URLSearchParams();
   if (debouncedQ) params.set('q', debouncedQ);
-  if (game) params.set('game', game);
+  const chosenGame = gameParam && gameParam !== 'all' ? gameParam : game;
+  if (chosenGame) params.set('game', chosenGame);
   if (country) params.set('country', country);
   params.set('sort', sort);
   params.set('page', String(page));
@@ -91,6 +105,21 @@ export default function CommunitiesPage() {
     [],
   );
 
+  if (!gameParam && !mineOnly) {
+    return (
+      <div className="min-h-screen">
+        <SiteHeader />
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+          <GamePicker
+            title="Community"
+            description="Pick cricket, football, or any other game. The next page lists every community for that game."
+            basePath="/communities"
+          />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <SiteHeader />
@@ -98,7 +127,10 @@ export default function CommunitiesPage() {
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="text-sm uppercase tracking-wide text-[var(--color-muted)]">Discover</p>
-            <h1 className="font-display text-4xl font-bold">Communities</h1>
+            <h1 className="font-display text-3xl font-bold sm:text-4xl">
+              {gameParam === 'all' ? 'All communities' : 'Communities'}
+            </h1>
+            <ChangeGame href="/communities" />
             <p className="mt-2 max-w-xl text-[var(--color-muted)]">
               Find organizers, leagues, clubs and friend groups running tournaments. Follow to get
               announcements, or start your own.
@@ -156,7 +188,7 @@ export default function CommunitiesPage() {
         )}
 
         <section className="mt-10">
-          <div className="panel-card grid gap-3 rounded-2xl p-4 md:grid-cols-[1fr_200px_200px_180px]">
+          <div className="panel-card grid gap-3 rounded-2xl p-4 sm:grid-cols-2 xl:grid-cols-[1fr_200px_200px_180px]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--color-muted)]" />
               <Input
@@ -170,7 +202,7 @@ export default function CommunitiesPage() {
               />
             </div>
             <Select
-              value={game}
+              value={game || (gameParam && gameParam !== 'all' ? gameParam : '')}
               onChange={(v) => {
                 setGame(v);
                 setPage(1);

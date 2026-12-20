@@ -67,6 +67,26 @@ export function TournamentSettingsPanel({
 
   const body = (
     <div className={embedded ? 'grid gap-3 sm:grid-cols-2' : 'panel-card mt-3 grid gap-3 rounded-xl p-4 sm:grid-cols-2'}>
+          <div className="sm:col-span-2 rounded-lg border border-[var(--color-line)] p-3">
+            <label className="text-sm font-medium" htmlFor={`settings-players-per-team-${tournament.id}`}>
+              Players who can play per team
+            </label>
+            <input
+              id={`settings-players-per-team-${tournament.id}`}
+              type="number"
+              min={1}
+              max={20}
+              className="mt-1 w-28 rounded-md border border-[var(--color-line)] px-2 py-1 text-sm"
+              value={settings.playersPerTeam ?? 1}
+              onChange={(e) => {
+                const next = Math.min(20, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                patch({ playersPerTeam: next });
+              }}
+            />
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              Each match result can include this many players on a team. A roster can list more players.
+            </p>
+          </div>
           <Toggle
             label="Hide seed numbers"
             checked={settings.hideSeedNumbers ?? false}

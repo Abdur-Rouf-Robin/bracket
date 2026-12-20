@@ -83,21 +83,71 @@
 /* ----------------------------------------------------------------------- */
 /* Base                                                                     */
 /* ----------------------------------------------------------------------- */
+:root {
+  --header-h: calc(3.5rem + 1px);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --header-h: calc(4rem + 1px);
+  }
+}
+
 html,
 body {
   min-height: 100%;
+  max-width: 100%;
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 0.5rem);
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 body {
   font-family: var(--font-body);
   color: var(--color-ink);
   background: var(--color-paper);
+  overflow-x: clip;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+img,
+video {
+  height: auto;
+}
+
+p,
+h1,
+h2,
+h3,
+li,
+td,
+th,
+label {
+  overflow-wrap: break-word;
+}
+
+/* Keep form controls at 16px on phones so iOS does not zoom the page. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea,
+  .field-select,
+  .field-textarea {
+    font-size: 16px !important;
+  }
 }
 
 h1,
@@ -177,6 +227,86 @@ button:disabled,
   padding-inline: 1rem;
 }
 
+.page-main {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+@media (min-width: 640px) {
+  .page-main {
+    padding: 2.5rem 1.5rem 3rem;
+  }
+}
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.table-scroll::after {
+  content: none;
+}
+
+.standings-table th,
+.standings-table td {
+  white-space: nowrap;
+}
+
+  .standings-table [data-col="TEAM"] {
+    white-space: nowrap;
+    min-width: 8.5rem;
+  }
+
+@media (max-width: 639px) {
+  .standings-table th,
+  .standings-table td {
+    padding: 0.5rem 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .standings-table [data-col="DRAWS"],
+  .standings-table [data-col="SCORE_FOR"],
+  .standings-table [data-col="SCORE_AGAINST"],
+  .standings-table [data-col="SCORE_DIFF"],
+  .standings-table [data-col="TOTAL_DESTRUCTION"],
+  .standings-table [data-col="HOME"],
+  .standings-table [data-col="AWAY"],
+  .standings-table [data-col="SETS"],
+  .standings-table [data-col="BUCHHOLZ"],
+  .standings-table [data-col="FAIR_PLAY"],
+  .standings-table [data-col="FORM"],
+  .standings-table [data-col="ADJUSTMENTS"],
+  .standings-table [data-col="NET_RUN_RATE"] {
+    display: none;
+  }
+
+  .mvp-table th:nth-child(3),
+  .mvp-table td:nth-child(3),
+  .mvp-table th:nth-child(n+6),
+  .mvp-table td:nth-child(n+6) {
+    display: none;
+  }
+
+  .standings-table [data-col="RANK"],
+  .standings-table [data-col="TEAM"] {
+    position: sticky;
+    background: var(--color-card);
+    z-index: 1;
+  }
+
+  .standings-table [data-col="RANK"] {
+    left: 0;
+  }
+
+  .standings-table [data-col="TEAM"] {
+    left: 2.25rem;
+  }
+}
+
 @media (min-width: 640px) {
   .container-page {
     padding-inline: 1.5rem;
@@ -250,9 +380,26 @@ button:disabled,
 }
 
 .glass {
-  background: color-mix(in srgb, var(--color-paper) 82%, transparent);
+  background: color-mix(in srgb, var(--color-paper) 94%, transparent);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+@media (max-width: 767px) {
+  .glass {
+    background: var(--color-paper);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .float-slow,
+  .hero-grid {
+    animation: none;
+  }
+
+  .hero-grid {
+    display: none;
+  }
 }
 
 .gradient-text {
@@ -367,15 +514,24 @@ button:disabled,
 .field-textarea,
 .field-select {
   width: 100%;
+  min-height: 2.75rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-line);
   background: var(--color-surface);
   padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
+  font-size: 1rem;
   line-height: 1.25rem;
   color: var(--color-ink);
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+@media (min-width: 640px) {
+  .field-textarea,
+  .field-select {
+    min-height: 2.5rem;
+    font-size: 0.875rem;
+  }
 }
 
 .field-textarea::placeholder {
@@ -561,17 +717,25 @@ button:disabled,
   left: 50%;
   top: 50%;
   z-index: 71;
-  width: calc(100vw - 2rem);
+  width: calc(100vw - 1.25rem);
   max-width: 32rem;
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 1.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   transform: translate(-50%, -50%);
   border-radius: var(--radius-xl);
   border: 1px solid var(--color-line);
   background: var(--color-card);
-  padding: 1.5rem;
+  padding: 1.25rem;
   box-shadow: var(--shadow-pop);
   animation: dialog-in 0.18s ease-out;
+}
+
+@media (min-width: 640px) {
+  .dialog-content {
+    width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+    padding: 1.5rem;
+  }
 }
 
 .sheet-content {
@@ -580,12 +744,20 @@ button:disabled,
   top: 0;
   bottom: 0;
   z-index: 71;
-  width: min(22rem, 90vw);
+  width: 100vw;
   overflow-y: auto;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   border-left: 1px solid var(--color-line);
   background: var(--color-paper);
   box-shadow: var(--shadow-pop);
   animation: slide-in-right 0.22s ease-out;
+}
+
+@media (min-width: 640px) {
+  .sheet-content {
+    width: min(22rem, 100vw);
+  }
 }
 
 .tooltip-surface {

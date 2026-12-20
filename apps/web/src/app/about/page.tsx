@@ -19,7 +19,7 @@ const VALUES = [
 export default function AboutPage() {
   return (
     <MarketingShell>
-      <section className="container-page pt-16 pb-12">
+      <section className="container-page pt-10 pb-10 sm:pt-16 sm:pb-12">
         <SectionHeading eyebrow="About" title="Built by people who run tournaments" description="Bracket started as a weekend tool for a local futsal league and grew into a full platform for clubs, esports communities and event organizers around the world." />
       </section>
 
@@ -36,7 +36,7 @@ export default function AboutPage() {
         </div>
         <div className="mt-14 grid gap-4 sm:grid-cols-2">
           {VALUES.map((v) => (
-            <div key={v.title} className="card p-6">
+            <div key={v.title} className="card p-4 sm:p-6">
               <v.icon className="size-6 text-[var(--color-accent)]" aria-hidden />
               <h3 className="font-display mt-3 text-lg font-bold">{v.title}</h3>
               <p className="mt-1.5 text-sm text-[var(--color-muted)]">{v.body}</p>
@@ -45,11 +45,11 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/30 py-16">
+      <section className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/30 py-10 sm:py-16">
         <div className="container-page text-center">
           <h2 className="font-display text-2xl font-bold">Want to talk?</h2>
           <p className="mt-2 text-[var(--color-muted)]">Partnerships, press, schools and non-profits — we would love to hear from you.</p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
             <Button asChild><Link href="/contact">Contact us</Link></Button>
             <Button variant="secondary" asChild><Link href="/help">Help center</Link></Button>
           </div>

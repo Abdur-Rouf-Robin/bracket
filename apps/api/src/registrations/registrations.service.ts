@@ -524,6 +524,7 @@ export class RegistrationsService {
       waiverText: settings.waiverText ?? null,
       entryFeeCents: settings.entryFeeCents,
       currency: settings.currency,
+      paymentInstructions: settings.paymentInstructions?.trim() || null,
       requireVerifiedEmail: settings.requireVerifiedEmail,
       restrictByCountry: settings.restrictByCountry,
       allowedCountries: settings.allowedCountries,
@@ -617,6 +618,14 @@ export class RegistrationsService {
       throw new BadRequestException({
         message: 'You must accept the waiver to register',
         fieldErrors: { acceptWaiver: ['Accept the waiver to continue'] },
+      });
+    }
+
+    const paymentReference = input.paymentReference?.trim() || null;
+    if (settings.entryFeeCents > 0 && !paymentReference) {
+      throw new BadRequestException({
+        message: 'Enter the payment reference or transaction ID',
+        fieldErrors: { paymentReference: ['Payment reference is required'] },
       });
     }
 
@@ -729,6 +738,7 @@ export class RegistrationsService {
         paymentStatus,
         amountCents: fee,
         currency: settings.currency,
+        paymentReference,
       },
     });
 
@@ -839,6 +849,8 @@ export class RegistrationsService {
       paymentStatus: reg.paymentStatus,
       amountCents: reg.amountCents,
       currency: reg.currency,
+      paymentReference: reg.paymentReference,
+      paymentInstructions: this.settingsOf(t).paymentInstructions?.trim() || null,
       email: maskEmail(reg.email),
       team: reg.team,
       createdAt: reg.createdAt.toISOString(),
@@ -966,6 +978,16 @@ export class RegistrationsService {
     }
 
     if (status === 'APPROVED') {
+      if (
+        settings.entryFeeCents > 0 &&
+        reg.paymentStatus !== 'PAID' &&
+        reg.paymentStatus !== 'FREE'
+      ) {
+        throw new BadRequestException({
+          message: 'Mark the entry fee as paid before accepting this team',
+          code: 'PAYMENT_REQUIRED',
+        });
+      }
       if (reg.status !== 'APPROVED' && !opts.force) {
         const approved = await this.approvedCount(t.id);
         if (approved >= settings.maxParticipants) {
@@ -1068,7 +1090,13 @@ export class RegistrationsService {
     const t = await this.access.requireTournamentManager(tournamentId, userId);
     const settings = this.settingsOf(t);
     const pending = await this.prisma.registration.findMany({
-      where: { tournamentId, status: 'PENDING' },
+      where: {
+        tournamentId,
+        status: 'PENDING',
+        ...(settings.entryFeeCents > 0
+          ? { paymentStatus: { in: ['PAID', 'FREE'] } }
+          : {}),
+      },
       orderBy: { createdAt: 'asc' },
       select: { id: true },
     });

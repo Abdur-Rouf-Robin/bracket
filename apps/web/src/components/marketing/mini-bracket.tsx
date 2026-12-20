@@ -235,7 +235,7 @@ function RankingTable({
   const cols =
     mode === 'time' ? ['#', 'Participant', 'Best time'] : mode === 'placement' ? ['#', 'Participant', 'Placement', 'Points'] : ['#', 'Participant', 'Events', 'Points'];
   return (
-    <div className="card overflow-hidden">
+    <div className="card overflow-x-auto">
       <table className="w-full text-xs">
         <thead className="bg-[var(--color-surface)] text-[10px] uppercase tracking-widest text-[var(--color-muted)]">
           <tr>

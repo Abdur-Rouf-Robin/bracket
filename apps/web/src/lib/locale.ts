@@ -8,6 +8,9 @@ export type Locale = (typeof LOCALES)[number];
 const COPY: Record<Locale, Record<string, string>> = {
   en: {
     'nav.create': 'Create',
+    'nav.event': 'Event',
+    'nav.tournament': 'Tournament',
+    'nav.community': 'Community',
     'nav.scoreboard': 'Scoreboard',
     'nav.feather': 'Costing',
     'nav.find': 'Find',
@@ -24,6 +27,9 @@ const COPY: Record<Locale, Record<string, string>> = {
   },
   es: {
     'nav.create': 'Crear',
+    'nav.event': 'Evento',
+    'nav.tournament': 'Torneo',
+    'nav.community': 'Comunidad',
     'nav.scoreboard': 'Marcador',
     'nav.feather': 'Costing',
     'nav.find': 'Buscar',
@@ -39,6 +45,9 @@ const COPY: Record<Locale, Record<string, string>> = {
   },
   fr: {
     'nav.create': 'Créer',
+    'nav.event': 'Événement',
+    'nav.tournament': 'Tournoi',
+    'nav.community': 'Communauté',
     'nav.scoreboard': 'Tableau',
     'nav.feather': 'Costing',
     'nav.find': 'Trouver',
@@ -54,6 +63,9 @@ const COPY: Record<Locale, Record<string, string>> = {
   },
   de: {
     'nav.create': 'Erstellen',
+    'nav.event': 'Event',
+    'nav.tournament': 'Turnier',
+    'nav.community': 'Community',
     'nav.scoreboard': 'Anzeigetafel',
     'nav.feather': 'Costing',
     'nav.find': 'Finden',
@@ -69,6 +81,9 @@ const COPY: Record<Locale, Record<string, string>> = {
   },
   pt: {
     'nav.create': 'Criar',
+    'nav.event': 'Evento',
+    'nav.tournament': 'Torneio',
+    'nav.community': 'Comunidade',
     'nav.scoreboard': 'Placar',
     'nav.feather': 'Costing',
     'nav.find': 'Encontrar',
@@ -84,6 +99,9 @@ const COPY: Record<Locale, Record<string, string>> = {
   },
   bn: {
     'nav.create': 'তৈরি',
+    'nav.event': 'ইভেন্ট',
+    'nav.tournament': 'টুর্নামেন্ট',
+    'nav.community': 'কমিউনিটি',
     'nav.scoreboard': 'স্কোরবোর্ড',
     'nav.feather': 'খরচ',
     'nav.find': 'খুঁজুন',

@@ -289,7 +289,7 @@ function EmbedBuilder({ tournament, origin }: { tournament: Tournament; origin: 
           </div>
           <Toggle checked={showTabs} onChange={setShowTabs} label="Show tab navigation" description="Let viewers switch between bracket, standings, matches…" />
           <Toggle checked={hideHeader} onChange={setHideHeader} label="Hide tournament header" description="Only show the content — no name/logo strip." />
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>
               <Label>Width</Label>
               <Input value={width} onChange={(e) => setWidth(e.target.value)} placeholder="100%" />

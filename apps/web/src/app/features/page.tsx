@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function FeaturesPage() {
   return (
     <MarketingShell>
-      <section className="container-page pt-16 pb-10">
+      <section className="container-page pt-10 pb-8 sm:pt-16 sm:pb-10">
         <SectionHeading
           eyebrow="Features"
           title="Everything you need to run a tournament"
@@ -26,7 +26,7 @@ export default function FeaturesPage() {
             <a
               key={s.id}
               href={`#${s.id}`}
-              className="rounded-full border border-[var(--color-line)] bg-[var(--color-card)] px-3 py-1 text-xs font-semibold text-[var(--color-muted)] transition hover:border-[var(--color-accent)]/50 hover:text-[var(--color-ink)]"
+              className="inline-flex min-h-11 items-center rounded-full border border-[var(--color-line)] bg-[var(--color-card)] px-3 py-2 text-xs font-semibold text-[var(--color-muted)] transition hover:border-[var(--color-accent)]/50 hover:text-[var(--color-ink)] sm:min-h-0 sm:py-1"
             >
               {s.title}
             </a>

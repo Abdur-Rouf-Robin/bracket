@@ -275,7 +275,7 @@ export const GAME_RULES: GameRuleModule[] = [
     category: 'Esports',
     subcategory: 'strategy',
     matchEntry: 'coc-war',
-    blurb: 'Clan wars — stars, destruction %, 24h attack window.',
+    blurb: 'Clan wars — the score is total stars. Destruction % breaks a star tie.',
     aliases: ['coc', 'clash'],
     settings: {
       stageMode: 'TWO_STAGE',

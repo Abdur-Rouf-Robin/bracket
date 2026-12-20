@@ -2161,6 +2161,15 @@ export class CricketService {
     return innings.balls.some((ball) => ball.dismissedPlayerId === playerId);
   }
 
+  /** Bowling figures move with a replaced player. */
+  private async moveBowlerBalls(inningsId: string, fromId: string, toId: string) {
+    if (fromId === toId) return;
+    await this.prisma.cricketBall.updateMany({
+      where: { inningsId, bowlerId: fromId },
+      data: { bowlerId: toId },
+    });
+  }
+
   /** The score stays. Only the name on that line changes. */
   private async moveBatsmanBalls(inningsId: string, fromId: string, toId: string) {
     if (fromId === toId) return;
@@ -2227,44 +2236,43 @@ export class CricketService {
     const from = roster.find((player) => player.id === input.fromId);
     const to = roster.find((player) => player.id === input.toId);
     if (!from || !to) throw new BadRequestException('That player is not in this team');
-    if (from.substitute) throw new BadRequestException('That player is not in the side');
-    if (!to.substitute) throw new BadRequestException('Pick an additional player');
-    const next = roster.map((player) => {
-      if (player.id === from.id) return { ...player, substitute: true };
-      if (player.id === to.id) return { ...player, substitute: false };
-      return player;
-    });
-    await this.prisma.cricketMatch.update({
-      where: { id: cricket.id },
-      data: side === 'home' ? { homeRoster: next } : { awayRoster: next },
-    });
-
+    if (from.substitute && to.substitute) throw new BadRequestException('Pick a playing player');
+    const moveScore = input.moveScore !== false;
     const innings = cricket.innings.find((row) => row.status === CricketInningsStatus.IN_PROGRESS);
+    if (
+      moveScore &&
+      innings &&
+      (this.wasDismissed(innings, from.id) || this.wasDismissed(innings, to.id))
+    ) {
+      throw new BadRequestException('That player is out');
+    }
+    if (from.substitute !== to.substitute) {
+      const next = roster.map((player) => {
+        if (player.id === from.id) return { ...player, substitute: !from.substitute };
+        if (player.id === to.id) return { ...player, substitute: !to.substitute };
+        return player;
+      });
+      await this.prisma.cricketMatch.update({
+        where: { id: cricket.id },
+        data: side === 'home' ? { homeRoster: next } : { awayRoster: next },
+      });
+    }
+
     if (!innings) return;
     const onSide =
       (side === 'home' && (innings.battingTeamId === 'home' || innings.bowlingTeamId === 'home')) ||
       (side === 'away' && (innings.battingTeamId === 'away' || innings.bowlingTeamId === 'away'));
     if (!onSide) return;
-    const batting = innings.battingTeamId === side;
-    if (batting && !this.wasDismissed(innings, from.id)) {
-      const faced = innings.balls.some((ball) => ball.batsmanId === from.id);
-      const atCrease = innings.strikerId === from.id || innings.nonStrikerId === from.id;
-      if (faced || atCrease) {
-        await this.moveBatsmanBalls(innings.id, from.id, to.id);
-        await this.prisma.cricketInnings.update({
-          where: { id: innings.id },
-          data: {
-            ...(innings.strikerId === from.id ? { strikerId: to.id } : {}),
-            ...(innings.nonStrikerId === from.id ? { nonStrikerId: to.id } : {}),
-          },
-        });
-      }
+    if (moveScore) {
+      await this.moveBatsmanBalls(innings.id, from.id, to.id);
+      await this.moveBowlerBalls(innings.id, from.id, to.id);
     }
-    if (innings.currentBowlerId === from.id) {
-      await this.prisma.cricketInnings.update({
-        where: { id: innings.id },
-        data: { currentBowlerId: to.id },
-      });
+    const crease: { strikerId?: string; nonStrikerId?: string; currentBowlerId?: string } = {};
+    if (innings.strikerId === from.id) crease.strikerId = to.id;
+    if (innings.nonStrikerId === from.id) crease.nonStrikerId = to.id;
+    if (innings.currentBowlerId === from.id) crease.currentBowlerId = to.id;
+    if (Object.keys(crease).length > 0) {
+      await this.prisma.cricketInnings.update({ where: { id: innings.id }, data: crease });
     }
   }
 

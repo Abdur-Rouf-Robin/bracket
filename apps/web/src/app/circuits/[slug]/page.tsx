@@ -9,6 +9,7 @@ import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { adminCreateHref, isPlatformAdmin } from '@/lib/announce';
 import { useAuth } from '@/lib/auth';
 
 type CircuitTournament = {
@@ -94,7 +95,7 @@ export default function CircuitPage() {
         {data && (
           <>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-accent)]">Circuit</p>
-            <h1 className="font-display mt-2 text-4xl font-bold">{data.name}</h1>
+            <h1 className="font-display mt-2 text-3xl font-bold sm:text-4xl">{data.name}</h1>
             {data.description && <p className="mt-3 max-w-2xl text-[var(--color-muted)]">{data.description}</p>}
             {data.community && (
               <p className="mt-2 text-sm">
@@ -110,7 +111,8 @@ export default function CircuitPage() {
             {data.table.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--color-muted)]">Points appear after a tournament in this circuit has standings.</p>
             ) : (
-              <table className="mt-4 w-full max-w-xl text-sm">
+              <div className="mt-4 overflow-x-auto">
+              <table className="w-full max-w-xl text-sm">
                 <thead>
                   <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
                     <th className="py-2">#</th>
@@ -130,6 +132,7 @@ export default function CircuitPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
             <h2 className="font-display mt-10 text-2xl font-semibold">Tournaments</h2>
             <ul className="mt-3 space-y-3">
@@ -167,9 +170,11 @@ export default function CircuitPage() {
                 <input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Region" className="h-10 w-28 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm" />
                 <input value={tier} onChange={(e) => setTier(e.target.value)} placeholder="Tier" className="h-10 w-28 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm" />
                 <Button type="submit" disabled={!tournamentId || attach.isPending}>Add tournament</Button>
-                <Link href={`/tournaments/new?circuit=${data.id}`} className="text-sm text-[var(--color-accent)]">
-                  Or create one in this circuit
-                </Link>
+                {isPlatformAdmin(user?.role) && (
+                  <Link href={adminCreateHref({ circuit: data.id })} className="text-sm text-[var(--color-accent)]">
+                    Or create one in this circuit
+                  </Link>
+                )}
               </form>
             )}
           </>

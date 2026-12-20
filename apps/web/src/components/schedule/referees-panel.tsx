@@ -122,7 +122,7 @@ export function RefereesPanel({ tournament, token }: { tournament: Tournament; t
       <Dialog.Root open={!!linkFor} onOpenChange={(o) => !o && setLinkFor(null)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
-          <Dialog.Content className="panel-card fixed left-1/2 top-1/2 z-50 w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl p-5 shadow-2xl focus:outline-none">
+          <Dialog.Content className="panel-card fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1.5rem)] w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl p-4 shadow-2xl focus:outline-none sm:p-5">
             <div className="flex items-start justify-between">
               <div>
                 <Dialog.Title className="font-display text-lg font-bold">Courtside access link</Dialog.Title>

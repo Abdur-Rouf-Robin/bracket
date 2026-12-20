@@ -31,8 +31,8 @@ export function ShareMatchCard({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-2xl rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper)] p-5 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-4">
+      <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper)] p-4 shadow-2xl sm:p-5">
         <h3 className="font-display text-xl font-bold">Shareable result</h3>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {payload.displayMode === 'percent'

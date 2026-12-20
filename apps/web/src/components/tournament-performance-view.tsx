@@ -1,6 +1,6 @@
 'use client';
 
-import type { TournamentMvpRow } from '@bracket/shared';
+import { profileForGameName, type TournamentMvpRow } from '@bracket/shared';
 import { MvpLeaderboard } from '@/components/mvp-leaderboard';
 import type { Tournament } from '@/lib/types';
 import {
@@ -68,7 +68,13 @@ export function PlayerPerformanceTable({
   );
 }
 
-export function TeamPerformanceTable({ rows }: { rows: TeamPerformanceRow[] }) {
+export function TeamPerformanceTable({
+  rows,
+  isCoc = false,
+}: {
+  rows: TeamPerformanceRow[];
+  isCoc?: boolean;
+}) {
   if (!rows.length) {
     return (
       <p className="text-sm text-[var(--color-muted)]">
@@ -88,8 +94,8 @@ export function TeamPerformanceTable({ rows }: { rows: TeamPerformanceRow[] }) {
             <th className="px-4 py-3">W</th>
             <th className="px-4 py-3">L</th>
             <th className="px-4 py-3">D</th>
-            <th className="px-4 py-3">GF</th>
-            <th className="px-4 py-3">GA</th>
+            <th className="px-4 py-3">{isCoc ? 'Stars Earned' : 'GF'}</th>
+            <th className="px-4 py-3">{isCoc ? 'Stars Conceded' : 'GA'}</th>
             <th className="px-4 py-3">Pts</th>
             <th className="px-4 py-3">MVP</th>
           </tr>
@@ -179,6 +185,11 @@ export function TournamentStatsSection({
       return <KnockoutStatsTable rows={knockoutRows} />;
     case 'teams':
     default:
-      return <TeamPerformanceTable rows={teamRows} />;
+      return (
+        <TeamPerformanceTable
+          rows={teamRows}
+          isCoc={profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'coc-war'}
+        />
+      );
   }
 }

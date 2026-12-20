@@ -1,9 +1,15 @@
 'use client';
 
-import { useParams } from 'next/navigation';
-import { CricketResultCard } from '@/components/cricket-result-card';
+import { useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 
 export default function CricketResultCardPage() {
   const params = useParams<{ slug: string }>();
-  return <CricketResultCard slug={params.slug} />;
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace(`/sports/cricket/live/${params.slug}`);
+  }, [params.slug, router]);
+
+  return null;
 }

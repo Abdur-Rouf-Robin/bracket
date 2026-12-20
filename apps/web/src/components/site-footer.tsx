@@ -64,8 +64,8 @@ export function SiteFooter({ className }: { className?: string }) {
       )}
     >
       <div className="container-page py-12">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
-          <div>
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-[1.4fr_repeat(4,1fr)] md:gap-10">
+          <div className="col-span-2 md:col-span-1">
             <Link href="/" className="font-display inline-flex items-center gap-2 text-lg font-bold">
               <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--color-accent)] to-[var(--color-accent-glow)] text-[var(--color-accent-fg)]">
                 <Trophy className="size-4" aria-hidden />

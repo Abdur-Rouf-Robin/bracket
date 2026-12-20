@@ -9,6 +9,7 @@ import {
   COUNTRY_OPTIONS,
   DEFAULT_TOURNAMENT_SETTINGS,
   FINAL_STAGE_OPTIONS,
+  matchResultSquadLimit,
   mvpWeightsSchema,
   profileForGameName,
   RANK_BY_OPTIONS,
@@ -130,7 +131,7 @@ export default function NewTournamentPage() {
   });
 
   useEffect(() => {
-    if (!loading && !user) router.replace('/login');
+    if (!loading && !user) router.replace('/login?next=/tournaments/new');
   }, [loading, user, router]);
 
   // Community / template support: ?community=<id> attaches the new tournament,
@@ -222,24 +223,28 @@ export default function NewTournamentPage() {
     setTeamPlayers((prev) =>
       Array.from({ length: teamCount }, (_, i) => {
         const existing = prev[i] ?? [];
+        const cap = matchResultSquadLimit(settings);
         const minRows = settings.requireTeamRegistration
           ? settings.playersPerTeam
           : settings.playersPerTeam > 1
             ? settings.playersPerTeam
             : 0;
-        if (existing.length >= minRows) return existing;
+        const capped = existing.slice(0, cap);
+        if (capped.length >= minRows) return capped;
         return Array.from(
-          { length: minRows },
-          (_, p) => existing[p] ?? '',
+          { length: Math.min(minRows, cap) },
+          (_, p) => capped[p] ?? '',
         );
       }),
     );
   }, [teamCount, settings.requireTeamRegistration, settings.playersPerTeam]);
 
   function addPlayerRow(teamIndex: number) {
+    const cap = matchResultSquadLimit(settings);
     setTeamPlayers((prev) => {
       const next = prev.map((row) => [...row]);
       while (next.length <= teamIndex) next.push([]);
+      if ((next[teamIndex]?.length ?? 0) >= cap) return prev;
       next[teamIndex] = [...(next[teamIndex] ?? []), ''];
       return next;
     });
@@ -635,14 +640,31 @@ export default function NewTournamentPage() {
     );
   }
 
+  if (!loading && user && user.role !== 'ADMIN') {
+    return (
+      <div className="min-h-screen">
+        <SiteHeader />
+        <main className="container-page py-16 text-center">
+          <h1 className="font-display text-3xl font-bold">Admin only</h1>
+          <p className="mt-3 text-[var(--color-muted)]">
+            Only an admin can announce a tournament.
+          </p>
+          <a href="/#upcoming" className="mt-6 inline-block text-[var(--color-accent)]">
+            See upcoming tournaments
+          </a>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-6 flex gap-2">
           <button
             type="button"
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${
+            className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-medium sm:min-h-0 ${
               wizardMode === 'quick' ? 'choice-btn-active' : 'choice-btn'
             }`}
             onClick={() => setWizardMode('quick')}
@@ -651,7 +673,7 @@ export default function NewTournamentPage() {
           </button>
           <button
             type="button"
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${
+            className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-medium sm:min-h-0 ${
               wizardMode === 'advanced' ? 'choice-btn-active' : 'choice-btn'
             }`}
             onClick={() => {
@@ -1499,8 +1521,10 @@ export default function NewTournamentPage() {
                   onChange={(e) =>
                     patchSettings({ playersPerTeam: Number(e.target.value) })
                   }
-                  disabled={!settings.requireTeamRegistration}
                 />
+                <p className="mt-1 text-xs text-[var(--color-muted)]">
+                  A match result can include this many players on each team.
+                </p>
               </div>
             </div>
 
@@ -1990,6 +2014,7 @@ export default function NewTournamentPage() {
               <TeamNameForm
                 teams={formTeams}
                 maxCount={settings.maxParticipants}
+                maxPlayers={matchResultSquadLimit(settings)}
                 onChange={setFormTeams}
               />
             ) : (
@@ -2009,7 +2034,7 @@ export default function NewTournamentPage() {
                     const min = settings.requireTeamRegistration
                       ? settings.playersPerTeam
                       : 0;
-                    const fromPaste = t.players ?? [];
+                    const fromPaste = (t.players ?? []).slice(0, matchResultSquadLimit(settings));
                     const len = Math.max(min, fromPaste.length);
                     return Array.from({ length: len }, (_, i) => fromPaste[i] ?? '');
                   }),
@@ -2076,6 +2101,7 @@ export default function NewTournamentPage() {
                           ) : null}
                         </div>
                       ))}
+                      {(teamPlayers[i]?.length ?? 0) < matchResultSquadLimit(settings) && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -2084,6 +2110,7 @@ export default function NewTournamentPage() {
                       >
                         + Add player
                       </Button>
+                      )}
                     </div>
                   )}
                   {!(
@@ -2092,6 +2119,7 @@ export default function NewTournamentPage() {
                     (teamPlayers[i]?.length ?? 0) > 0
                   ) && (
                     <div className="mt-2 pl-16">
+                      {(teamPlayers[i]?.length ?? 0) < matchResultSquadLimit(settings) && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -2100,6 +2128,7 @@ export default function NewTournamentPage() {
                       >
                         + Add players (optional)
                       </Button>
+                      )}
                     </div>
                   )}
                 </div>

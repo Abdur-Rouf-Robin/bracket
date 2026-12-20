@@ -98,7 +98,7 @@ function ManageEventPageInner() {
       api<EventDetail>(`/events/${event!.id}`, {
         method: 'PATCH',
         token,
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, gameId: undefined }),
       }),
     onSuccess: (res) => {
       toast.success('Event updated');
@@ -132,7 +132,7 @@ function ManageEventPageInner() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-3xl px-6 py-24 text-center">
+        <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24 text-center">
           <h1 className="text-2xl font-bold text-[var(--color-ink)]">
             {error instanceof ApiError && error.status === 404 ? 'Event not found' : 'Could not load event'}
           </h1>
@@ -235,7 +235,9 @@ function ManageEventPageInner() {
                 />
               </div>
             )}
-            {tab === 'tournaments' && <ManageTournaments event={event} />}
+            {tab === 'tournaments' && (
+              <ManageTournaments event={event} initialGameId={searchParams.get('game') ?? ''} />
+            )}
             {tab === 'tickets' && <ManageTickets event={event} />}
             {tab === 'orders' && <OrderTable eventId={event.id} timezone={event.timezone} />}
             {tab === 'checkin' && <CheckinPanel eventId={event.id} timezone={event.timezone} />}

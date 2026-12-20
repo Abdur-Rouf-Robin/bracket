@@ -1,6 +1,6 @@
 'use client';
 
-import { resolveGameProfile, summarizeSets, type TournamentSettings } from '@bracket/shared';
+import { matchResultSquadLimit, resolveGameProfile, summarizeSets, type TournamentSettings } from '@bracket/shared';
 import { Button } from '@/components/ui/button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -8,11 +8,24 @@ import { api } from '@/lib/api';
 import type { Match, Tournament } from '@/lib/types';
 import {
   buildMatchMetaFromDraft,
+  cocPlayerStats,
   emptyGameMatchDraft,
   GameMatchEntryFields,
   setsFromDraft,
 } from '@/components/game-match-entry-fields';
 import { CricketMatchEntryOptions } from '@/components/cricket-match-entry-options';
+
+function attackPlayers(match: Match) {
+  const rows = (team: Match['homeTeam']) => {
+    const list = [...(team?.players ?? [])].sort((a, b) => a.order - b.order);
+    return list.map((player) => ({
+      id: player.id,
+      name: player.name,
+      teamId: player.teamId || team!.id,
+    }));
+  };
+  return [...rows(match.homeTeam), ...rows(match.awayTeam)];
+}
 
 export function MatchInlineResultForm({
   match,
@@ -30,6 +43,7 @@ export function MatchInlineResultForm({
   const [error, setError] = useState('');
   const profile = resolveGameProfile({ gameName: tournament.game?.name });
   const settings = (tournament.settings ?? {}) as TournamentSettings;
+  const maxPerTeam = matchResultSquadLimit(settings);
   const home = match.homeTeam?.name ?? 'Home';
   const away = match.awayTeam?.name ?? 'Away';
 
@@ -55,6 +69,14 @@ export function MatchInlineResultForm({
         awayScore = summary.awaySetsWon;
       }
 
+      const filledByTeam = new Map<string, number>();
+      for (const row of cocPlayerStats(draft.attacks)) {
+        filledByTeam.set(row.teamId, (filledByTeam.get(row.teamId) ?? 0) + 1);
+      }
+      if ([...filledByTeam.values()].some((count) => count > maxPerTeam)) {
+        throw new Error(`Each team can have results filled for ${maxPerTeam} players.`);
+      }
+
       return api(`/matches/${match.id}/result`, {
         method: 'PATCH',
         token,
@@ -67,7 +89,7 @@ export function MatchInlineResultForm({
           isDraw: false,
           force: false,
           winnersOnly: !!winnerTeamId,
-          playerStats: [],
+          playerStats: cocPlayerStats(draft.attacks),
           sets,
           matchMeta: buildMatchMetaFromDraft(profile.matchEntry, draft),
         }),
@@ -147,6 +169,10 @@ export function MatchInlineResultForm({
             onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
             setBasedScoring={setBased}
             setsBestOf={setsBestOf}
+            homeTeamId={match.homeTeamId}
+            awayTeamId={match.awayTeamId}
+            players={attackPlayers(match)}
+            maxPerTeam={maxPerTeam}
           />
           <Button
             type="button"

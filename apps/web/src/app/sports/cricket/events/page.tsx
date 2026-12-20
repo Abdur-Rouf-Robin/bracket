@@ -4,8 +4,9 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { ScoreboardEventActions } from '@/components/scoreboard-event-actions';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
 import { Button } from '@/components/ui/button';
@@ -77,16 +78,16 @@ export default function CricketEventsPage() {
       <SiteHeader />
       <SportNav />
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <h1 className="font-display mr-auto text-2xl font-bold">Scoreboard events</h1>
-          <form onSubmit={submit} className="flex items-center gap-2">
+          <form onSubmit={submit} className="flex w-full items-center gap-2 sm:w-auto">
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Event name"
               maxLength={60}
               aria-label="Event name"
-              className="h-9 w-44 sm:w-56"
+              className="h-11 min-w-0 flex-1 sm:h-10 sm:w-56 sm:flex-none"
             />
             <Button
               type="submit"
@@ -124,27 +125,23 @@ export default function CricketEventsPage() {
                   ? 'No matches yet'
                   : `${count} match${count === 1 ? '' : 'es'}${sides ? ` · ${sides}` : ''}`;
               return (
-                <li key={event.id} className="card card-hover flex items-center gap-2 p-3">
+                <li key={event.id} className="card card-hover flex flex-wrap items-center gap-2 p-3">
                   <Link href={`/sports/cricket/events/${event.id}`} className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{event.name}</p>
                     <p className="truncate text-xs text-[var(--color-muted)]">{subtitle}</p>
                   </Link>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-[var(--color-danger)]"
-                    aria-label={`Delete ${event.name}`}
-                    title="Delete"
-                    disabled={remove.isPending}
-                    onClick={() => {
+                  <ScoreboardEventActions
+                    kind="CRICKET"
+                    id={event.id}
+                    name={event.name}
+                    href={`/sports/cricket/events/${event.id}`}
+                    deleting={remove.isPending}
+                    onDelete={() => {
                       if (window.confirm(`Remove ${event.name}? Every match in this series is deleted.`)) {
                         remove.mutate(event.id);
                       }
                     }}
-                  >
-                    <Trash2 />
-                  </Button>
+                  />
                 </li>
               );
             })}

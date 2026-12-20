@@ -141,7 +141,7 @@ export function ManageTickets({ event }: { event: EventDetail }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-[var(--color-muted)]">
           Ticket types shown on the public page. Free tickets confirm instantly; paid tickets go
           through Stripe checkout when configured, otherwise they&apos;re recorded as pay-at-door.

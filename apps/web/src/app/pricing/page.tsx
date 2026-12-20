@@ -37,7 +37,7 @@ const PRICING_FAQ = [
 export default function PricingPage() {
   return (
     <MarketingShell>
-      <section className="container-page pt-16 pb-6">
+      <section className="container-page pt-10 pb-6 sm:pt-16">
         <SectionHeading
           eyebrow="Pricing"
           title="Start with one live event"
@@ -48,7 +48,7 @@ export default function PricingPage() {
         <PricingPlans />
       </section>
 
-      <section className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/30 py-16">
+      <section className="border-t border-[var(--color-line)] bg-[var(--color-surface)]/30 py-10 sm:py-16">
         <div className="container-page">
           <SectionHeading title="What you get" description="The same organizer toolkit on both plans. Premier lifts the active-tournament cap and adds editors." />
           <div className="mx-auto mt-10 max-w-4xl">
@@ -62,7 +62,7 @@ export default function PricingPage() {
         </div>
       </section>
 
-      <section className="container-page py-16">
+      <section className="container-page py-10 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
           <SectionHeading align="left" eyebrow="FAQ" title="Pricing questions" />
           <Faq items={PRICING_FAQ} />

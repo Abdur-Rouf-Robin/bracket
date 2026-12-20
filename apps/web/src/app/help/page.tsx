@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 export default function HelpPage() {
   return (
     <MarketingShell>
-      <section className="container-page pt-16 pb-10">
+      <section className="container-page pt-10 pb-8 sm:pt-16 sm:pb-10">
         <SectionHeading eyebrow="Help center" title="How can we help?" description="Guides for every part of running a tournament — from first bracket to finals." />
       </section>
-      <section className="container-page pb-20">
+      <section className="container-page pb-12 sm:pb-20">
         <HelpCenter />
         <div className="card mt-12 flex flex-col items-center justify-between gap-4 p-6 text-center sm:flex-row sm:text-left">
           <div>

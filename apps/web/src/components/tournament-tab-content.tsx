@@ -17,6 +17,7 @@ import { TournamentStatsSection } from '@/components/tournament-performance-view
 import { TeamRosterPanel } from '@/components/team-roster-panel';
 import { TournamentVenuePanel } from '@/components/tournament-venue-panel';
 import { TournamentSettingsPanel } from '@/components/tournament-settings-panel';
+import { PlayersPerTeamSetting } from '@/components/players-per-team-setting';
 import { TournamentMediaPanel } from '@/components/tournament-media-panel';
 import { TournamentToolsPanel } from '@/components/tournament-tools-panel';
 import { SymmetricalBracket } from '@/components/symmetrical-bracket/symmetrical-bracket';
@@ -38,6 +39,9 @@ import type {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { api } from '@/lib/api';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 const EVENT_FORMATS = new Set([
   'TIME_TRIAL',
@@ -128,6 +132,7 @@ export function TournamentTabContent({
       if (sub === 'team-settings' && mode === 'manage' && token) {
         return (
           <div className="space-y-8">
+            <PlayersPerTeamSetting tournament={tournament} token={token} />
             <section>
               <h2 className="font-display text-lg font-semibold">
                 Hosting & venue
@@ -253,14 +258,20 @@ export function TournamentTabContent({
       if (mode === 'manage' && manage?.token && canEnterResults) {
         return (
           <div className="space-y-6">
-            <div>
-              <h2 className="font-display text-xl font-semibold">
-                Enter match results
-              </h2>
-              <p className="text-sm text-[var(--color-muted)]">
-                Tap a team to advance the winner, or enter scores on each match
-                below.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-xl font-semibold">
+                  Enter match results
+                </h2>
+                <p className="text-sm text-[var(--color-muted)]">
+                  Click a match to open its result form below.
+                </p>
+              </div>
+              <ResetScoresButton
+                tournamentId={tournament.id}
+                slug={tournament.slug}
+                token={manage.token}
+              />
             </div>
 
             {tournament.format && EVENT_FORMATS.has(tournament.format) && (
@@ -276,12 +287,6 @@ export function TournamentTabContent({
               onShareResult={manage.onShareResult}
               onShareCard={manage.onShareCard}
             />
-            <section>
-              <h3 className="font-display text-lg font-semibold">
-                Full schedule
-              </h3>
-              <div className="mt-3">{scheduleView}</div>
-            </section>
           </div>
         );
       }
@@ -289,15 +294,21 @@ export function TournamentTabContent({
       if (canEnterResults && entryToken) {
         return (
           <div className="space-y-6">
-            <div>
-              <h2 className="font-display text-xl font-semibold">
-                Enter match results
-              </h2>
-              <p className="text-sm text-[var(--color-muted)]">
-                Each upcoming match below has score fields — fill them in and
-                click <strong>Save result</strong>. TBD slots cannot be scored
-                yet.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-xl font-semibold">
+                  Enter match results
+                </h2>
+                <p className="text-sm text-[var(--color-muted)]">
+                  Click a match to open its result form below. TBD slots cannot
+                  be scored yet.
+                </p>
+              </div>
+              <ResetScoresButton
+                tournamentId={tournament.id}
+                slug={tournament.slug}
+                token={entryToken}
+              />
             </div>
             {scheduleView}
           </div>
@@ -494,8 +505,8 @@ function EventResultsForm({
         {(tournament.eventResults ?? [])
           .filter((r) => r.eventKey === manage.eventKey)
           .map((r) => (
-            <div key={r.id} className="flex items-center gap-3">
-              <span className="w-40 shrink-0 text-sm font-medium">
+            <div key={r.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <span className="min-w-0 text-sm font-medium sm:w-40 sm:shrink-0">
                 {r.team.name}
               </span>
               <Input
@@ -516,6 +527,54 @@ function EventResultsForm({
       <Button disabled={manage.eventPending} onClick={manage.onSaveEvent}>
         Save event results
       </Button>
+    </div>
+  );
+}
+
+function ResetScoresButton({
+  tournamentId,
+  slug,
+  token,
+}: {
+  tournamentId: string;
+  slug: string;
+  token: string;
+}) {
+  const qc = useQueryClient();
+  const [error, setError] = useState('');
+  const reset = useMutation({
+    mutationFn: () =>
+      api(`/tournaments/${tournamentId}/reset-scores`, {
+        method: 'POST',
+        token,
+      }),
+    onSuccess: async () => {
+      setError('');
+      await qc.invalidateQueries({ queryKey: ['tournament', slug] });
+    },
+    onError: (err: Error) => setError(err.message),
+  });
+
+  return (
+    <div className="space-y-1">
+      <Button
+        variant="danger"
+        size="sm"
+        type="button"
+        disabled={reset.isPending}
+        onClick={() => {
+          if (
+            confirm(
+              'Reset all scores and start this tournament from the beginning? Teams and the bracket stay. Results, winners, and standings are cleared.',
+            )
+          ) {
+            reset.mutate();
+          }
+        }}
+      >
+        {reset.isPending ? 'Resetting…' : 'Reset scores'}
+      </Button>
+      {error && <p className="text-xs text-red-700">{error}</p>}
     </div>
   );
 }

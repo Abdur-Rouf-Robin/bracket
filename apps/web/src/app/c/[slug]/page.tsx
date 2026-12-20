@@ -25,9 +25,11 @@ import {
   type CommunityTournamentCard,
 } from '@/components/community/types';
 import { api, ApiError } from '@/lib/api';
+import { adminCreateHref, isPlatformAdmin } from '@/lib/announce';
 import { useAuth } from '@/lib/auth';
 import type { CommunityAnnouncement, CommunityMember, RankingEntry } from '@/lib/types-platform';
 import { cn } from '@/lib/utils';
+import { EventListingIcons, TournamentListingIcons } from '@/components/listing-icons';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -76,7 +78,7 @@ export default function CommunityPage() {
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
           <div className="gaming-card animate-pulse overflow-hidden rounded-2xl">
             <div className="aspect-[1920/820] max-h-[360px] bg-[var(--color-surface)]" />
-            <div className="space-y-3 px-8 pb-6 pt-4">
+            <div className="space-y-3 px-4 pb-6 pt-4 sm:px-8">
               <div className="h-8 w-1/3 rounded bg-[var(--color-surface)]" />
               <div className="h-4 w-1/4 rounded bg-[var(--color-surface)]" />
             </div>
@@ -96,7 +98,7 @@ export default function CommunityPage() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-3xl px-6 py-20 text-center">
+        <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-20 text-center">
           <h1 className="font-display text-3xl font-bold">
             {status === 403 ? 'This community is private' : 'Community not found'}
           </h1>
@@ -133,7 +135,7 @@ export default function CommunityPage() {
               type="button"
               onClick={() => setTab(t.key)}
               className={cn(
-                '-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition',
+                '-mb-px min-h-11 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition',
                 tab === t.key
                   ? 'border-[var(--color-accent)] text-[var(--color-ink)]'
                   : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]',
@@ -194,38 +196,41 @@ function statusLabel(status: string) {
 
 function TournamentCard({ t }: { t: CommunityTournamentCard }) {
   return (
-    <Link
-      href={`/t/${t.slug}`}
-      className="panel-card flex items-center gap-4 rounded-xl px-4 py-3 transition hover:border-[var(--color-accent)]/40"
-    >
-      <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--color-surface)]">
-        {t.logoUrl ? (
-          <img src={t.logoUrl} alt="" className="size-full object-cover" />
-        ) : (
-          <Trophy className="size-5 text-[var(--color-muted)]" />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-base font-bold">{t.name}</p>
-        <p className="truncate text-xs text-[var(--color-muted)]">
-          {t.game?.name ? `${t.game.name} · ` : ''}
-          {t.format?.replaceAll('_', ' ') ?? 'Format TBD'} · {t._count?.teams ?? 0} teams
-        </p>
-      </div>
-      <div className="shrink-0 text-right text-xs text-[var(--color-muted)]">
-        <span
-          className={cn(
-            'rounded-full px-2 py-0.5 font-semibold',
-            t.status === 'ACTIVE' && 'bg-[var(--color-ok)]/15 text-[var(--color-ok)]',
-            t.status === 'COMPLETED' && 'bg-[var(--color-surface)]',
-            t.status === 'DRAFT' && 'bg-[var(--color-accent)]/10 text-[var(--color-accent)]',
+    <article className="panel-card flex flex-wrap items-center gap-3 rounded-xl px-4 py-3">
+      <Link
+        href={`/t/${t.slug}`}
+        className="flex min-w-0 flex-1 items-center gap-4 transition hover:text-[var(--color-accent)]"
+      >
+        <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--color-surface)]">
+          {t.logoUrl ? (
+            <img src={t.logoUrl} alt="" className="size-full object-cover" />
+          ) : (
+            <Trophy className="size-5 text-[var(--color-muted)]" />
           )}
-        >
-          {statusLabel(t.status)}
-        </span>
-        <p className="mt-1">{t.startAt ? formatDate(t.startAt) : ''}</p>
-      </div>
-    </Link>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-base font-bold">{t.name}</p>
+          <p className="truncate text-xs text-[var(--color-muted)]">
+            {t.game?.name ? `${t.game.name} · ` : ''}
+            {t.format?.replaceAll('_', ' ') ?? 'Format TBD'} · {t._count?.teams ?? 0} teams
+          </p>
+        </div>
+        <div className="shrink-0 text-right text-xs text-[var(--color-muted)]">
+          <span
+            className={cn(
+              'rounded-full px-2 py-0.5 font-semibold',
+              t.status === 'ACTIVE' && 'bg-[var(--color-ok)]/15 text-[var(--color-ok)]',
+              t.status === 'COMPLETED' && 'bg-[var(--color-surface)]',
+              t.status === 'DRAFT' && 'bg-[var(--color-accent)]/10 text-[var(--color-accent)]',
+            )}
+          >
+            {statusLabel(t.status)}
+          </span>
+          <p className="mt-1">{t.startAt ? formatDate(t.startAt) : ''}</p>
+        </div>
+      </Link>
+      <TournamentListingIcons id={t.id} slug={t.slug} name={t.name} createdById={t.createdById} />
+    </article>
   );
 }
 
@@ -400,12 +405,13 @@ function PersonRow({
 }
 
 function TournamentsTab({ data }: { data: CommunityPagePayload }) {
+  const { user } = useAuth();
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'inProgress' | 'completed'>('all');
   const list =
     filter === 'all'
       ? [...data.tournaments.inProgress, ...data.tournaments.upcoming, ...data.tournaments.completed]
       : data.tournaments[filter];
-  const canCreate = communityRoleAtLeast(data.viewerRole, 'AFFILIATE');
+  const canCreate = isPlatformAdmin(user?.role) && communityRoleAtLeast(data.viewerRole, 'AFFILIATE');
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -429,7 +435,7 @@ function TournamentsTab({ data }: { data: CommunityPagePayload }) {
           ))}
         </div>
         {canCreate && (
-          <Link href={`/tournaments/new?community=${data.community.id}`}>
+          <Link href={adminCreateHref({ community: data.community.id })}>
             <Button variant="secondary">Create tournament</Button>
           </Link>
         )}
@@ -479,33 +485,37 @@ function EventsTab({ data }: { data: CommunityPagePayload }) {
       )}
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {data.events.map((e) => (
-        <Link
+        <article
           key={e.id}
-          href={`/e/${e.slug}`}
           className="gaming-card overflow-hidden rounded-xl transition hover:border-[var(--color-accent)]/40"
         >
-          <div
-            className="h-28 bg-cover bg-center"
-            style={{
-              backgroundImage: e.bannerUrl
-                ? `url(${e.bannerUrl})`
-                : 'linear-gradient(135deg, rgba(77,212,255,0.2), rgba(124,92,255,0.2))',
-            }}
-          />
-          <div className="p-4">
-            <p className="font-display text-base font-bold">{e.name}</p>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">
-              {e.startAt ? formatDateTime(e.startAt) : 'Date TBD'}
-              {e.venueName ? ` · ${e.venueName}` : e.venueType ? ` · ${e.venueType}` : ''}
-            </p>
-            {e.description && (
-              <p className="mt-2 line-clamp-2 text-sm text-[var(--color-muted)]">{e.description}</p>
-            )}
-            <p className="mt-3 text-xs text-[var(--color-muted)]">
-              {e._count?.tournaments ?? 0} tournaments
-            </p>
+          <Link href={`/e/${e.slug}`}>
+            <div
+              className="h-28 bg-cover bg-center"
+              style={{
+                backgroundImage: e.bannerUrl
+                  ? `url(${e.bannerUrl})`
+                  : 'linear-gradient(135deg, rgba(77,212,255,0.2), rgba(124,92,255,0.2))',
+              }}
+            />
+            <div className="p-4">
+              <p className="font-display text-base font-bold">{e.name}</p>
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                {e.startAt ? formatDateTime(e.startAt) : 'Date TBD'}
+                {e.venueName ? ` · ${e.venueName}` : e.venueType ? ` · ${e.venueType}` : ''}
+              </p>
+              {e.description && (
+                <p className="mt-2 line-clamp-2 text-sm text-[var(--color-muted)]">{e.description}</p>
+              )}
+              <p className="mt-3 text-xs text-[var(--color-muted)]">
+                {e._count?.tournaments ?? 0} tournaments
+              </p>
+            </div>
+          </Link>
+          <div className="flex justify-end px-4 pb-4">
+            <EventListingIcons id={e.id} slug={e.slug} name={e.name} ownerId={e.ownerId} />
           </div>
-        </Link>
+        </article>
       ))}
     </div>
     </div>

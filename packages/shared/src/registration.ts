@@ -75,6 +75,7 @@ export const registrationSubmitSchema = z.object({
   skillLevel: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'PRO']).optional().nullable(),
   customFields: z.record(z.string(), customFieldValueSchema).optional().default({}),
   acceptWaiver: z.boolean().optional().default(false),
+  paymentReference: z.string().trim().max(120).optional().nullable(),
 });
 export type RegistrationSubmitInput = z.infer<typeof registrationSubmitSchema>;
 
@@ -144,6 +145,7 @@ export type RegistrationFormConfig = {
   waiverText: string | null;
   entryFeeCents: number;
   currency: string;
+  paymentInstructions: string | null;
   requireVerifiedEmail: boolean;
   restrictByCountry: boolean;
   allowedCountries: string[];

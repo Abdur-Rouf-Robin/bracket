@@ -37,7 +37,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <Toaster
             richColors
             closeButton
-            position="top-right"
+            position="top-center"
             toastOptions={{
               classNames: {
                 toast: 'font-[var(--font-body)]',

@@ -223,6 +223,8 @@ export const cricketRosterPlayerSchema = z.object({
 export const cricketSubstituteSchema = z.object({
   fromId: z.string().trim().min(1).max(40),
   toId: z.string().trim().min(1).max(40),
+  /** When false, each player keeps the score already against their name. */
+  moveScore: z.boolean().optional(),
 });
 export type CricketSubstituteInput = z.infer<typeof cricketSubstituteSchema>;
 

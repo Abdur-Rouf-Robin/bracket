@@ -45,7 +45,7 @@ export function FeatherShell({
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <div className="border-b border-[var(--color-line)] bg-[var(--color-paper)]">
-        <nav aria-label="Costing" className="container-page flex flex-wrap items-center gap-2 py-3">
+        <nav aria-label="Costing" className="scrollbar-none container-page flex items-center gap-2 overflow-x-auto py-3">
           <Link
             href="/feather"
             className="shrink-0 text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-accent)]"

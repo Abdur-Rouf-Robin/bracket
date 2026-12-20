@@ -147,7 +147,7 @@ export default function ApiDocsPage() {
 
   return (
     <MarketingShell>
-      <section className="container-page pt-16 pb-10">
+      <section className="container-page pt-10 pb-8 sm:pt-16 sm:pb-10">
         <SectionHeading
           eyebrow="Developers"
           title="Public API v1"
@@ -169,7 +169,7 @@ export default function ApiDocsPage() {
         </div>
       </section>
 
-      <section className="container-page grid gap-10 pb-20 lg:grid-cols-[14rem_1fr]">
+      <section className="container-page grid gap-10 pb-12 sm:pb-20 lg:grid-cols-[14rem_1fr]">
         <nav
           aria-label="On this page"
           className="lg:sticky lg:top-24 lg:self-start"
@@ -182,7 +182,7 @@ export default function ApiDocsPage() {
               <li key={item.href}>
                 <a
                   href={item.href}
-                  className="block rounded-md px-2 py-1 text-sm text-[var(--color-muted)] transition hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)]"
+                  className="flex min-h-11 items-center rounded-md px-2 py-1 text-sm text-[var(--color-muted)] transition hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)] sm:min-h-0"
                 >
                   {item.label}
                 </a>

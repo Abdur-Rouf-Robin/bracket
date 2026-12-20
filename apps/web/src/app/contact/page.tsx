@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 export default function ContactPage() {
   return (
     <MarketingShell>
-      <section className="container-page pt-16 pb-10">
+      <section className="container-page pt-10 pb-8 sm:pt-16 sm:pb-10">
         <SectionHeading eyebrow="Contact" title="Talk to a human" description="Questions, bugs, feature requests or partnership ideas — send them our way." />
       </section>
-      <section className="container-page grid gap-8 pb-20 lg:grid-cols-[1fr_20rem]">
+      <section className="container-page grid gap-8 pb-12 sm:pb-20 lg:grid-cols-[1fr_20rem]">
         <Suspense fallback={<div className="skeleton h-96" />}>
           <ContactForm />
         </Suspense>

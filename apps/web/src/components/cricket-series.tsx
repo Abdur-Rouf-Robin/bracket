@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
 import { toast } from 'sonner';
+import { CricketScoreboardPanel } from '@/components/cricket-scoreboard';
 import { LiveListingButton } from '@/components/live-listing-button';
 import { OpenCosting } from '@/components/open-costing';
 import { Button } from '@/components/ui/button';
@@ -149,6 +150,7 @@ export function CricketSeries({
 }) {
   const copy = useCricketCopy();
   const latest = event.matches[0];
+  const featured = event.matches.find((match) => match.live) ?? latest ?? null;
 
   return (
     <div className="min-h-screen">
@@ -204,6 +206,12 @@ export function CricketSeries({
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {seriesCount(copy, event.matches.length)}
         </p>
+
+        {publicView && featured && (
+          <div className="mt-6">
+            <CricketScoreboardPanel variant="standalone" slug={featured.slug} canEdit={false} />
+          </div>
+        )}
 
         {event.mvp && (
           <p className="mt-4 text-sm font-semibold">
@@ -282,6 +290,9 @@ export function CricketSeries({
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" asChild>
+                      <Link href={`/sports/cricket/live/${match.slug}`}>{copy.watch}</Link>
+                    </Button>
                     {!publicView && onOpen && (
                       <Button
                         type="button"
@@ -296,12 +307,6 @@ export function CricketSeries({
                             : copy.open}
                       </Button>
                     )}
-                    <Button type="button" size="sm" variant="outline" asChild>
-                      <Link href={`/sports/cricket/watch/${match.slug}`}>{copy.watch}</Link>
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" asChild>
-                      <Link href={`/sports/cricket/card/${match.slug}`}>{copy.card}</Link>
-                    </Button>
                   </div>
                 </div>
               </li>

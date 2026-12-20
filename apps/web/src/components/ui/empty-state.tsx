@@ -21,7 +21,7 @@ export function EmptyState({
     <div
       className={cn(
         'card flex flex-col items-center justify-center border-dashed text-center',
-        compact ? 'px-4 py-8' : 'px-6 py-14',
+        compact ? 'px-4 py-8' : 'px-4 py-10 sm:px-6 sm:py-14',
         className,
       )}
     >

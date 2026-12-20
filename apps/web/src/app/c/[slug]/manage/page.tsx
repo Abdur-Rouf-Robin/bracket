@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError, api } from '@/lib/api';
+import { adminCreateHref, isPlatformAdmin } from '@/lib/announce';
 import { useAuth } from '@/lib/auth';
 import type { Community } from '@/lib/types-platform';
 import { cn } from '@/lib/utils';
@@ -116,7 +117,7 @@ function ManageCommunityPageInner() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-3xl px-6 py-24 text-center">
+        <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24 text-center">
           <h1 className="text-2xl font-bold text-[var(--color-ink)]">
             {error instanceof ApiError && error.status === 404
               ? 'Community not found'
@@ -164,9 +165,11 @@ function ManageCommunityPageInner() {
             <Link href={`/events/new?community=${community.id}`}>
               <Button variant="secondary">New event</Button>
             </Link>
-            <Link href={`/tournaments/new?community=${community.id}`}>
-              <Button variant="secondary">New tournament</Button>
-            </Link>
+            {isPlatformAdmin(user?.role) && (
+              <Link href={adminCreateHref({ community: community.id })}>
+                <Button variant="secondary">New tournament</Button>
+              </Link>
+            )}
             <Link href={`/c/${community.slug}`}>
               <Button variant="secondary" className="gap-2">
                 View page <ExternalLink className="size-4" />

@@ -33,6 +33,7 @@ const EVENT_TOURNAMENT_SELECT = {
   status: true,
   startAt: true,
   isPublic: true,
+  createdById: true,
   game: { select: { id: true, name: true, category: true } },
   _count: { select: { teams: true } },
 } as const;
@@ -263,6 +264,21 @@ export class EventHubService {
           { description: { contains: query.q, mode: 'insensitive' } },
           { venueName: { contains: query.q, mode: 'insensitive' } },
         ],
+      });
+    }
+    if (query.game && query.game !== 'all') {
+      and.push({
+        tournaments: {
+          some: {
+            game: {
+              OR: [
+                { id: query.game },
+                { slug: query.game },
+                { name: { equals: query.game, mode: 'insensitive' } },
+              ],
+            },
+          },
+        },
       });
     }
     if (upcoming) {
@@ -496,6 +512,13 @@ export class EventHubService {
     input: EventQuickTournamentInput,
   ) {
     const e = await this.access.requireEventManager(eventId, userId);
+    const actor = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    if (actor?.role !== 'ADMIN') {
+      throw new ForbiddenException('Only an admin can announce a tournament');
+    }
     const slug = await this.uniqueTournamentSlug(this.toSlug(input.name));
     return this.prisma.tournament.create({
       data: {

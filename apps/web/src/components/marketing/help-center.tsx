@@ -98,7 +98,7 @@ export function HelpCenter() {
                       <li key={a.slug}>
                         <Link
                           href={`/help/${a.slug}`}
-                          className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium transition hover:text-[var(--color-accent)]"
+                          className="group flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm font-medium transition hover:text-[var(--color-accent)]"
                         >
                           {a.title}
                           <ChevronRight className="size-4 shrink-0 text-[var(--color-muted)] transition group-hover:translate-x-0.5" aria-hidden />
@@ -123,7 +123,7 @@ function CategoryChip({ active, onClick, children }: { active: boolean; onClick:
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
+        'inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:min-h-0 sm:py-1.5',
         active
           ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/12 text-[var(--color-accent)]'
           : 'border-[var(--color-line)] bg-[var(--color-card)] text-[var(--color-muted)] hover:text-[var(--color-ink)]',

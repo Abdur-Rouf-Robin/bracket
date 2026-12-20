@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { CalendarDays, MapPin, Radio, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { EventListItem } from './event-types';
@@ -11,6 +12,7 @@ export function EventCard({
   href,
   manage,
   className,
+  actions,
 }: {
   event: EventListItem;
   /** Defaults to the public page. */
@@ -18,6 +20,7 @@ export function EventCard({
   /** Show draft/published state (for "Your events"). */
   manage?: boolean;
   className?: string;
+  actions?: ReactNode;
 }) {
   const target = href ?? `/e/${event.slug}`;
   const venue =
@@ -26,13 +29,13 @@ export function EventCard({
       : event.venueName || event.venueAddress || null;
 
   return (
-    <Link
-      href={target}
+    <article
       className={cn(
         'gaming-card group flex flex-col overflow-hidden rounded-2xl transition hover:-translate-y-0.5 hover:border-[var(--color-accent)]/50',
         className,
       )}
     >
+      <Link href={target} className="flex flex-1 flex-col">
       <div className="relative h-36 w-full overflow-hidden bg-[var(--color-surface)]">
         {event.bannerUrl ? (
           <img
@@ -100,7 +103,13 @@ export function EventCard({
           )}
         </div>
       </div>
-    </Link>
+      </Link>
+      {actions && (
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--color-line)] px-4 py-3">
+          {actions}
+        </div>
+      )}
+    </article>
   );
 }
 

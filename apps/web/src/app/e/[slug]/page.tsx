@@ -21,6 +21,7 @@ import type {
   EventTournamentSummary,
 } from '@/components/event/event-types';
 import { fmtInTz } from '@/components/event/event-utils';
+import { TournamentListingIcons } from '@/components/listing-icons';
 import { ApiError, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
@@ -92,7 +93,7 @@ function EventPublicPageInner() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-3xl px-6 py-24 text-center">
+        <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24 text-center">
           <h1 className="text-2xl font-bold text-[var(--color-ink)]">
             {notFound ? 'Event not found' : 'Could not load event'}
           </h1>
@@ -150,7 +151,7 @@ function EventPublicPageInner() {
                 <span className="text-xs text-[var(--color-muted)]">{event.tournaments.length} total</span>
               </div>
               {event.tournaments.length === 0 ? (
-                <div className="panel-card rounded-2xl px-6 py-10 text-center text-sm text-[var(--color-muted)]">
+                <div className="panel-card rounded-2xl px-4 py-8 sm:px-6 sm:py-10 text-center text-sm text-[var(--color-muted)]">
                   No tournaments announced yet.
                   {event.canManage && (
                     <>
@@ -232,6 +233,7 @@ function EventPublicPageInner() {
                           {t.game ? ` · ${t.game.name}` : ''}
                         </p>
                       </div>
+                      <TournamentListingIcons id={t.id} slug={t.slug} name={t.name} createdById={t.createdById} />
                       <TournamentStatusChip status={t.status} />
                     </li>
                   ))}
@@ -250,30 +252,32 @@ function EventPublicPageInner() {
 function TournamentTile({ t, timezone }: { t: EventTournamentSummary; timezone: string }) {
   const formatLabel = t.format ? FORMAT_META[t.format as TournamentFormat]?.label ?? t.format : 'Format TBA';
   return (
-    <Link
-      href={`/t/${t.slug}`}
-      className="gaming-card flex flex-col gap-2 rounded-2xl p-4 transition hover:border-[var(--color-accent)]/50"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="line-clamp-2 text-sm font-semibold text-[var(--color-ink)]">{t.name}</h3>
-        <TournamentStatusChip status={t.status} />
-      </div>
-      <p className="text-xs text-[var(--color-muted)]">{formatLabel}</p>
-      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-[var(--color-muted)]">
-        {t.game && (
+    <article className="gaming-card flex flex-col gap-2 rounded-2xl p-4 transition hover:border-[var(--color-accent)]/50">
+      <Link href={`/t/${t.slug}`} className="flex flex-col gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="line-clamp-2 text-sm font-semibold text-[var(--color-ink)]">{t.name}</h3>
+          <TournamentStatusChip status={t.status} />
+        </div>
+        <p className="text-xs text-[var(--color-muted)]">{formatLabel}</p>
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-[var(--color-muted)]">
+          {t.game && (
+            <span className="inline-flex items-center gap-1">
+              <Gamepad2 className="size-3.5" /> {t.game.name}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1">
-            <Gamepad2 className="size-3.5" /> {t.game.name}
+            <Users className="size-3.5" /> {t._count.teams}
           </span>
-        )}
-        <span className="inline-flex items-center gap-1">
-          <Users className="size-3.5" /> {t._count.teams}
-        </span>
-        {t.startAt && (
-          <span className="inline-flex items-center gap-1">
-            <CalendarClock className="size-3.5" /> {fmtInTz(t.startAt, timezone, 'MMM d, h:mm a')}
-          </span>
-        )}
+          {t.startAt && (
+            <span className="inline-flex items-center gap-1">
+              <CalendarClock className="size-3.5" /> {fmtInTz(t.startAt, timezone, 'MMM d, h:mm a')}
+            </span>
+          )}
+        </div>
+      </Link>
+      <div className="flex justify-end pt-1">
+        <TournamentListingIcons id={t.id} slug={t.slug} name={t.name} createdById={t.createdById} />
       </div>
-    </Link>
+    </article>
   );
 }

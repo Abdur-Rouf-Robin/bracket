@@ -19,13 +19,13 @@ import { TournamentStatusChip } from '../status-badge';
 
 type Game = { id: string; name: string; category: string };
 
-export function ManageTournaments({ event }: { event: EventDetail }) {
+export function ManageTournaments({ event, initialGameId = '' }: { event: EventDetail; initialGameId?: string }) {
   const { token } = useAuth();
   const qc = useQueryClient();
   const [attachId, setAttachId] = useState('');
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(!!initialGameId);
   const [name, setName] = useState('');
-  const [gameId, setGameId] = useState('');
+  const [gameId, setGameId] = useState(initialGameId);
   const [format, setFormat] = useState('SINGLE_ELIMINATION');
   const [startLocal, setStartLocal] = useState(() => isoToLocalInput(event.startAt, event.timezone));
 
@@ -45,6 +45,15 @@ export function ManageTournaments({ event }: { event: EventDetail }) {
     queryKey: ['games'],
     queryFn: () => api<Game[]>('/games'),
   });
+  const gamesByCategory = useMemo(() => {
+    const map = new Map<string, Game[]>();
+    for (const game of games) {
+      const list = map.get(game.category) ?? [];
+      list.push(game);
+      map.set(game.category, list);
+    }
+    return [...map.entries()];
+  }, [games]);
 
   const attachable = useMemo(() => {
     const attachedIds = new Set(attached.map((t) => t.id));
@@ -177,10 +186,11 @@ export function ManageTournaments({ event }: { event: EventDetail }) {
                   <Select
                     value={gameId}
                     onChange={setGameId}
-                    options={[
-                      { value: '', label: 'Any / not listed' },
-                      ...games.map((g) => ({ value: g.id, label: g.name })),
-                    ]}
+                    placeholder="Select a game…"
+                    groups={gamesByCategory.map(([category, list]) => ({
+                      label: category,
+                      options: list.map((g) => ({ value: g.id, label: g.name })),
+                    }))}
                   />
                 </div>
               </div>
@@ -209,7 +219,7 @@ export function ManageTournaments({ event }: { event: EventDetail }) {
         {isLoading ? (
           <div className="panel-card h-24 animate-pulse rounded-2xl" />
         ) : attached.length === 0 ? (
-          <div className="panel-card rounded-2xl px-6 py-10 text-center text-sm text-[var(--color-muted)]">
+          <div className="panel-card rounded-2xl px-4 py-8 sm:px-6 sm:py-10 text-center text-sm text-[var(--color-muted)]">
             Nothing attached yet. Attach an existing tournament or create one above.
           </div>
         ) : (

@@ -57,13 +57,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
     slug: 'creating-a-tournament',
     title: 'Creating your first tournament',
     category: 'getting-started',
-    summary: 'A five-minute walkthrough from a blank page to a published bracket.',
-    keywords: ['new', 'create', 'wizard', 'start'],
+    summary: 'Admins announce an upcoming tournament. Everyone else can see it and register.',
+    keywords: ['new', 'create', 'wizard', 'start', 'announce', 'admin'],
     sections: [
       {
-        heading: 'Start the wizard',
+        heading: 'Announce the tournament',
         body: [
-          'Click New in the header (or Create → Tournament) to open the tournament wizard. Give the tournament a name, optionally pick a game or sport, and choose whether it is public or private. A URL slug is generated from the name; you can edit it before publishing.',
+          'Only an admin can announce a tournament. Sign in as an admin and choose Announce in the header. Set the name, date, format, entry fee, and payment instructions. The tournament appears on the home page for everyone.',
         ],
       },
       {

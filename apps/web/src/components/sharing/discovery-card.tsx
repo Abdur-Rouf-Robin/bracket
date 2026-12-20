@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { CalendarDays, MapPin, Users } from 'lucide-react';
 import type { SearchResultItem } from '@bracket/shared';
+import { TournamentListingIcons } from '@/components/listing-icons';
 
 export const FORMAT_LABELS: Record<string, string> = {
   SINGLE_ELIMINATION: 'Single elimination',
@@ -21,10 +22,13 @@ export function formatLabel(format: string | null | undefined) {
   return FORMAT_LABELS[format] ?? format.replaceAll('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 }
 
-export function statusOf(t: Pick<SearchResultItem, 'status' | 'startAt'>): 'live' | 'upcoming' | 'completed' | 'draft' {
-  if (t.status === 'ACTIVE') return 'live';
+export function statusOf(t: Pick<SearchResultItem, 'status' | 'startAt' | 'registrationOpen' | '_count'>): 'live' | 'upcoming' | 'completed' | 'draft' {
   if (t.status === 'COMPLETED') return 'completed';
-  if (t.startAt && new Date(t.startAt) > new Date()) return 'upcoming';
+  if (t.status === 'ACTIVE' && (t._count?.matches ?? 0) > 0) return 'live';
+  if (t.registrationOpen || t.status === 'DRAFT' || (t.startAt && new Date(t.startAt) > new Date()) || (t._count?.matches ?? 0) === 0) {
+    return 'upcoming';
+  }
+  if (t.status === 'ACTIVE') return 'live';
   return 'draft';
 }
 
@@ -55,10 +59,8 @@ export function fmtDate(iso: string | null) {
 export function TournamentCard({ t, compact = false }: { t: SearchResultItem; compact?: boolean }) {
   const status = statusOf(t);
   return (
-    <Link
-      href={`/t/${t.slug}`}
-      className="gaming-card group relative flex flex-col overflow-hidden rounded-2xl transition hover:-translate-y-0.5 hover:border-[var(--color-accent)]/40"
-    >
+    <article className="gaming-card group relative flex flex-col overflow-hidden rounded-2xl transition hover:-translate-y-0.5 hover:border-[var(--color-accent)]/40">
+      <Link href={`/t/${t.slug}`} className="flex flex-1 flex-col">
       <div className={`relative ${compact ? 'h-20' : 'h-28'} w-full overflow-hidden bg-[var(--color-surface)]`}>
         {t.backgroundImageUrl ? (
           <img src={t.backgroundImageUrl} alt="" className="h-full w-full object-cover opacity-70 transition group-hover:scale-105" />
@@ -85,7 +87,21 @@ export function TournamentCard({ t, compact = false }: { t: SearchResultItem; co
           {t.venueType === 'ONLINE' && <span>Online</span>}
         </div>
       </div>
-    </Link>
+      </Link>
+      <div className="flex items-center justify-between gap-2 px-3 pb-3">
+        {t.registrationOpen ? (
+          <Link
+            href={`/t/${t.slug}/register`}
+            className="inline-flex min-h-11 items-center rounded-lg bg-[var(--color-accent)] px-3 text-xs font-semibold text-[var(--color-accent-fg)]"
+          >
+            Register
+          </Link>
+        ) : (
+          <span />
+        )}
+        <TournamentListingIcons id={t.id} slug={t.slug} name={t.name} createdById={t.createdById} />
+      </div>
+    </article>
   );
 }
 

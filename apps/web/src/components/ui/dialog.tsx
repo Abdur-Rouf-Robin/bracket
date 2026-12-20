@@ -50,7 +50,7 @@ export const DialogContent = forwardRef<
       {children}
       {!hideClose && (
         <DialogPrimitive.Close
-          className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md text-[var(--color-muted)] transition hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)]"
+          className="absolute right-2 top-2 inline-flex size-11 items-center justify-center rounded-md text-[var(--color-muted)] transition hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)] sm:right-3 sm:top-3 sm:size-8"
           aria-label="Close"
         >
           <X className="size-4" />

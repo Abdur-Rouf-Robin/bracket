@@ -78,7 +78,7 @@ function PrintInner() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {SECTIONS.map((s) => (
-              <button key={s} type="button" onClick={() => toggle(s)} className={`choice-btn rounded-md border px-2.5 py-1 text-xs ${selected.includes(s) ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/15 font-semibold' : 'border-[var(--color-line)]'}`}>
+              <button key={s} type="button" onClick={() => toggle(s)} className={`choice-btn min-h-10 rounded-md border px-2.5 py-1 text-xs sm:min-h-0 ${selected.includes(s) ? 'border-[var(--color-accent)] bg-[var(--color-accent)]/15 font-semibold' : 'border-[var(--color-line)]'}`}>
                 {LABELS[s]}
               </button>
             ))}
@@ -151,6 +151,7 @@ function MatchesTable({ tournament }: { tournament: Tournament }) {
   const rows = tournament.matches.filter((m) => !m.isBye).sort((a, b) => a.bracketSide.localeCompare(b.bracketSide) || a.round - b.round || a.position - b.position);
   if (!rows.length) return <p className="text-sm text-[var(--color-muted)]">No matches yet.</p>;
   return (
+    <div className="overflow-x-auto">
     <table>
       <thead><tr><th>Stage</th><th>Home</th><th>Score</th><th>Away</th><th>Status</th></tr></thead>
       <tbody>
@@ -165,12 +166,14 @@ function MatchesTable({ tournament }: { tournament: Tournament }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
 function ParticipantsTable({ tournament }: { tournament: Tournament }) {
   const teams = [...tournament.teams].sort((a, b) => (a.seed ?? 999) - (b.seed ?? 999) || a.name.localeCompare(b.name));
   return (
+    <div className="overflow-x-auto">
     <table>
       <thead><tr><th>#</th><th>Name</th><th>Group</th><th>Players</th></tr></thead>
       <tbody>
@@ -184,6 +187,7 @@ function ParticipantsTable({ tournament }: { tournament: Tournament }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
@@ -191,6 +195,7 @@ function ScheduleTable({ tournament }: { tournament: Tournament }) {
   const rows = sortByRoundThenTime(tournament.matches.filter((m) => !m.isBye && m.scheduledAt));
   if (!rows.length) return <p className="text-sm text-[var(--color-muted)]">No scheduled matches.</p>;
   return (
+    <div className="overflow-x-auto">
     <table>
       <thead><tr><th>Date</th><th>Time</th><th>Station</th><th>Match</th><th>Stage</th></tr></thead>
       <tbody>
@@ -208,5 +213,6 @@ function ScheduleTable({ tournament }: { tournament: Tournament }) {
         })}
       </tbody>
     </table>
+    </div>
   );
 }

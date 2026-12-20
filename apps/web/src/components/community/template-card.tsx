@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { FileText, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { adminCreateHref, isPlatformAdmin } from '@/lib/announce';
+import { useAuth } from '@/lib/auth';
 import type { CommunityTemplate } from './types';
 
 function describePayload(payload: Record<string, unknown>): string[] {
@@ -32,12 +34,12 @@ export function TemplateCard({
   onEdit?: (t: CommunityTemplate) => void;
   onDelete?: (t: CommunityTemplate) => void;
 }) {
+  const { user } = useAuth();
   const bits = describePayload(template.payload ?? {});
-  const useHref = `/tournaments/new?template=${template.id}${
-    communityId ?? template.communityId
-      ? `&community=${communityId ?? template.communityId}`
-      : ''
-  }`;
+  const useHref = adminCreateHref({
+    template: template.id,
+    community: communityId ?? template.communityId,
+  });
   return (
     <div className="panel-card flex flex-col rounded-xl p-4">
       <div className="flex items-start gap-3">
@@ -93,11 +95,13 @@ export function TemplateCard({
               <Trash2 className="size-4" />
             </Button>
           )}
-          <Link href={useHref}>
-            <Button type="button" variant="secondary" className="py-1.5 text-xs">
-              Use template
-            </Button>
-          </Link>
+          {isPlatformAdmin(user?.role) && (
+            <Link href={useHref}>
+              <Button type="button" variant="secondary" className="py-1.5 text-xs">
+                Use template
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
     </div>

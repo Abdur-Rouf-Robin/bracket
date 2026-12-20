@@ -115,7 +115,7 @@ export default function VerifyEmailPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-md px-6 py-16">
+      <main className="mx-auto max-w-md px-4 py-12 sm:px-6 sm:py-16">
         <Suspense
           fallback={<p className="text-[var(--color-muted)]">Loading…</p>}
         >

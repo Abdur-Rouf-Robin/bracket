@@ -7,14 +7,14 @@ const syne = Syne({
   subsets: ['latin'],
   variable: '--font-syne',
   display: 'swap',
-  preload: false,
+  preload: true,
 });
 
 const dmSans = DM_Sans({
   subsets: ['latin'],
   variable: '--font-dm',
   display: 'swap',
-  preload: false,
+  preload: true,
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://bracket.arrobin.com';
@@ -57,6 +57,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: dark)', color: '#222831' },
     { media: '(prefers-color-scheme: light)', color: '#f6f7f9' },

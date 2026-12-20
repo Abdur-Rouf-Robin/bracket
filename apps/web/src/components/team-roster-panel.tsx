@@ -104,6 +104,7 @@ function TeamRosterEditor({
 
   const settings = (tournament.settings ?? {}) as TournamentSettings;
   const limits = rosterLimits(settings);
+  const rosterCap = ORGANIZER_ROSTER_MAX;
   const allowSubs = settings.allowSubstitutes === true;
   const rosterLocked =
     settings.lockRosterAfterGenerate === true &&
@@ -171,6 +172,7 @@ function TeamRosterEditor({
 
   function addPlayer() {
     const visible = draft.players.filter((p) => !p.delete);
+    if (visible.length >= rosterCap) return;
     const starters = visible.filter((p) => !p.isSub).length;
     setDraft((d) => ({
       ...d,
@@ -251,7 +253,7 @@ function TeamRosterEditor({
               <div>
                 <Label>Players</Label>
                 <p className="text-[10px] text-[var(--color-muted)]">
-                  {visiblePlayers.length} of {ORGANIZER_ROSTER_MAX} players
+                  {visiblePlayers.length} of {rosterCap} players
                   {allowSubs
                     ? ` · sign-up form asks for ${limits.starters} starter${limits.starters === 1 ? '' : 's'}`
                     : ''}
@@ -261,7 +263,7 @@ function TeamRosterEditor({
                 type="button"
                 variant="ghost"
                 className="h-8 gap-1 text-xs"
-                disabled={rosterLocked || visiblePlayers.length >= ORGANIZER_ROSTER_MAX}
+                disabled={rosterLocked || visiblePlayers.length >= rosterCap}
                 onClick={addPlayer}
               >
                 <Plus className="size-3.5" />
@@ -278,7 +280,7 @@ function TeamRosterEditor({
                 key={playerKey(p)}
                 className="flex flex-wrap items-end gap-2 rounded-md bg-[var(--color-surface)] p-2"
               >
-                <div className="min-w-[120px] flex-1">
+                <div className="min-w-0 flex-1 basis-full sm:basis-auto sm:min-w-[120px]">
                   <Label className="text-xs">Name</Label>
                   <Input
                     className="mt-1"
@@ -290,7 +292,7 @@ function TeamRosterEditor({
                     placeholder="Player name"
                   />
                 </div>
-                <div className="min-w-[140px] flex-[2]">
+                <div className="min-w-0 flex-[2] basis-full sm:basis-auto sm:min-w-[140px]">
                   <ImageUrlField
                     label="Photo"
                     value={p.photoUrl}

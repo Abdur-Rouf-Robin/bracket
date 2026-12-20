@@ -6,7 +6,8 @@ import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { CalendarClock, Link2, MapPin, Paperclip, Share2, Upload, X } from 'lucide-react';
-import { resolveRoundLabel, type TournamentSettings } from '@bracket/shared';
+import { profileForGameName, resolveRoundLabel, type TournamentSettings } from '@bracket/shared';
+import { CricketScoreboardPanel } from '@/components/cricket-scoreboard';
 import { SiteHeader } from '@/components/site-header';
 import { MatchResultView, matchToResultData } from '@/components/match-result-view';
 import { MatchVoteBar } from '@/components/match-vote-bar';
@@ -102,7 +103,7 @@ export default function MatchDetailPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-4xl px-6 py-10">
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
         <nav className="mb-6 flex flex-wrap items-center gap-3 text-sm">
           <Link href={`/t/${slug}`} className="text-[var(--color-muted)] hover:text-[var(--color-ink)]">
             ← {tournament?.name ?? 'Tournament'}
@@ -244,7 +245,7 @@ function MatchDetail({
               {match.bestOf && match.bestOf > 1 && <span>Best of {match.bestOf}</span>}
             </div>
           </div>
-          <Button type="button" variant="secondary" className="h-8 gap-1 text-xs" onClick={share}>
+          <Button type="button" variant="secondary" className="h-11 gap-1 text-xs sm:h-8" onClick={share}>
             <Share2 className="size-3.5" /> Share
           </Button>
         </div>
@@ -274,6 +275,15 @@ function MatchDetail({
           when={when}
           station={station}
           requireArrival={settings.requireMatchCheckIn === true}
+        />
+      )}
+
+      {profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'cricket' && (
+        <CricketScoreboardPanel
+          match={match}
+          tournament={tournament}
+          token={token ?? ''}
+          canEdit={canManage}
         />
       )}
 
@@ -635,8 +645,8 @@ function PhoneScoreCard({
           />
         </label>
       </div>
-      <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-end gap-3">
-        <label className="block text-sm font-semibold">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:gap-3">
+        <label className="block min-w-0 truncate text-sm font-semibold">
           {homeName}
           <input
             inputMode="numeric"
@@ -647,7 +657,7 @@ function PhoneScoreCard({
           />
         </label>
         <span className="pb-4 text-sm text-[var(--color-muted)]">vs</span>
-        <label className="block text-sm font-semibold">
+        <label className="block min-w-0 truncate text-sm font-semibold">
           {awayName}
           <input
             inputMode="numeric"
@@ -832,14 +842,14 @@ function AttachmentsSection({
               placeholder="https://…"
               value={linkUrl}
               onChange={(e) => setLinkUrl(e.target.value)}
-              className="min-w-[200px] flex-1"
+              className="min-w-0 flex-1 basis-full sm:basis-auto"
             />
             <Input
               placeholder="Label (optional)"
               value={linkName}
               onChange={(e) => setLinkName(e.target.value)}
               maxLength={120}
-              className="w-44"
+              className="w-full sm:w-44"
             />
             <Button type="submit" variant="secondary" className="h-9 gap-1 text-xs" disabled={save.isPending || !linkUrl.trim()}>
               <Link2 className="size-3.5" /> Attach link

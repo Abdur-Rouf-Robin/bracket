@@ -125,7 +125,7 @@ export default function NewCommunityPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <Link href="/communities" className="text-sm text-[var(--color-muted)] hover:underline">
           ← All communities
         </Link>

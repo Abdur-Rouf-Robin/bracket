@@ -25,7 +25,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AccessService } from '../common/access.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { PLANS, buildShareCardPayload, createDrawSeed, hashSeed, teamRosterSchema, tournamentSettingsSchema } from '@bracket/shared';
+import { buildShareCardPayload, createDrawSeed, hashSeed, teamRosterSchema, tournamentSettingsSchema } from '@bracket/shared';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { ShareImagesService } from '../share-images/share-images.service';
 import { TournamentsService } from './tournaments.service';
@@ -443,14 +443,8 @@ export class TournamentExtrasController {
     body: z.infer<typeof shareAdminSchema>,
   ) {
     const t = await this.requireConfigure(id, user.id);
-    if (t.createdById !== user.id) {
+    if (t.createdById !== user.id && !(await this.access.isSiteAdmin(user.id))) {
       throw new BadRequestException('Only the owner can share admin access');
-    }
-    const plan = await this.access.userPlan(user.id);
-    if (!PLANS[plan].limits.coAdmins) {
-      throw new BadRequestException(
-        'Starter includes one organizer. Upgrade to Premier to add a co-admin or a score editor.',
-      );
     }
     const target = await this.prisma.user.findUnique({
       where: { email: body.email.toLowerCase() },

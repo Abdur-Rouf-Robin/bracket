@@ -551,7 +551,7 @@ export function FreeScoreboardSetup({
     <div className="min-h-screen">
       <SiteHeader />
       <SportNav />
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <Link href="/sports/cricket/events" className="text-sm text-[var(--color-muted)] hover:text-[var(--color-ink)]">
           {copy.backEvents}
         </Link>

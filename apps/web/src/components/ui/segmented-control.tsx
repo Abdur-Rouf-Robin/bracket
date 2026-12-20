@@ -46,7 +46,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             className={cn(
               'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md font-semibold transition disabled:opacity-50',
-              size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm',
+              size === 'sm' ? 'h-9 px-2.5 text-xs sm:h-7' : 'h-10 px-3 text-sm sm:h-8',
               active
                 ? 'bg-[var(--color-card)] text-[var(--color-ink)] shadow-sm ring-1 ring-[var(--color-line)]'
                 : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]',

@@ -89,7 +89,7 @@ export function PasswordLockScreen({
       className={
         compact
           ? 'flex min-h-[240px] items-center justify-center p-4'
-          : 'relative flex min-h-[70vh] items-center justify-center px-6 py-16'
+          : 'relative flex min-h-[70vh] items-center justify-center px-4 py-12 sm:px-6 sm:py-16'
       }
     >
       {!compact && tournament.backgroundImageUrl && (

@@ -151,7 +151,7 @@ export function GameRulesSummary({ profile }: { profile: GameProfile }) {
         )}
         {profile.matchEntry === 'cricket' && <li>Ball-by-ball cricket scoreboard</li>}
         {profile.matchEntry === 'football' && <li>Goals, extra time & penalties</li>}
-        {profile.matchEntry === 'coc-war' && <li>Clan war: stars, destruction %, attack window</li>}
+        {profile.matchEntry === 'coc-war' && <li>Stars, then destruction % if the stars are equal</li>}
         {profile.matchEntry === 'esports-series' && <li>Series / map score entry</li>}
       </ul>
     </div>

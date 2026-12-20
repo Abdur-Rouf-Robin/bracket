@@ -86,12 +86,10 @@ export const MATCH_ENTRY_FIELDS: Record<MatchEntryMode, MatchEntryField[]> = {
     { key: 'awayMapsWon', label: 'Away series score', type: 'number', min: 0, hint: 'If Bo3/Bo5' },
   ],
   'coc-war': [
-    { key: 'homeScore', label: 'Stars (home clan)', type: 'number', min: 0, max: 3, hint: '0–3 stars' },
-    { key: 'awayScore', label: 'Stars (away clan)', type: 'number', min: 0, max: 3, hint: '0–3 stars' },
-    { key: 'homePercent', label: 'Destruction % (home)', type: 'percent', min: 0, max: 100 },
-    { key: 'awayPercent', label: 'Destruction % (away)', type: 'percent', min: 0, max: 100 },
-    { key: 'attackStartAt', label: 'Attack window start', type: 'datetime' },
-    { key: 'warHours', label: 'War duration (hours)', type: 'number', min: 1, max: 48 },
+    { key: 'homeScore', label: 'Stars', type: 'number', min: 0, hint: 'Total stars from the war screen' },
+    { key: 'awayScore', label: 'Stars', type: 'number', min: 0, hint: 'Total stars from the war screen' },
+    { key: 'homePercent', label: 'Destruction %', type: 'percent', min: 0, max: 100, hint: 'Tiebreak when stars are equal' },
+    { key: 'awayPercent', label: 'Destruction %', type: 'percent', min: 0, max: 100, hint: 'Tiebreak when stars are equal' },
   ],
   'set-sport': [
     { key: 'homeScore', label: 'Sets won', type: 'number', min: 0, max: 5 },

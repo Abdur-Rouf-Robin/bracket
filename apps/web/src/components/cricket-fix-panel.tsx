@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CricketInningsView } from '@bracket/shared';
 import type { CricketCopy } from '@/lib/cricket-copy';
 
@@ -19,6 +19,7 @@ type Props = {
   maxBowlersAtLimit: number;
   strikeRotationMode: 'AUTO' | 'MANUAL';
   innings: CricketInningsView[];
+  squads: Array<{ id: string; name: string }>;
   rosterFor: (teamId: string) => Person[];
   extrasFor: (teamId: string) => Person[];
   onLimits: (body: {
@@ -28,7 +29,6 @@ type Props = {
   }) => Promise<unknown>;
   onCrease: (body: { strikerId: string; nonStrikerId?: string }) => Promise<unknown>;
   onRename: (body: { playerId: string; name: string }) => Promise<unknown>;
-  onReplace: (body: { fromId: string; toId: string }) => Promise<unknown>;
   onReassign: (body: {
     ballId: string;
     batsmanId: string;
@@ -36,7 +36,8 @@ type Props = {
     bowlerScope: 'ball' | 'over' | 'innings';
   }) => Promise<unknown>;
   onStrike: (mode: 'AUTO' | 'MANUAL') => Promise<unknown>;
-  onSubstitute: (body: { fromId: string; toId: string }) => Promise<unknown>;
+  onSubstitute: (body: { fromId: string; toId: string; moveScore?: boolean }) => Promise<unknown>;
+  onCollapse: () => void;
 };
 
 export function CricketFixPanel({
@@ -46,27 +47,54 @@ export function CricketFixPanel({
   maxBowlersAtLimit,
   strikeRotationMode,
   innings,
+  squads,
   rosterFor,
   extrasFor,
   onLimits,
   onCrease,
   onRename,
-  onReplace,
   onReassign,
   onStrike,
   onSubstitute,
+  onCollapse,
 }: Props) {
   const [pending, setPending] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [strike, setStrike] = useState(strikeRotationMode);
+  const jobs = useRef<Record<string, () => Promise<unknown> | false | null>>({});
   const live = innings.find((inn) => inn.status === 'IN_PROGRESS') ?? innings.at(-1) ?? null;
   const [inningsId, setInningsId] = useState(live?.id ?? '');
   const current = innings.find((inn) => inn.id === inningsId) ?? live;
+  const teams = squads.filter((team) => team.id);
+  const [teamId, setTeamId] = useState(teams[0]?.id ?? '');
+  const team = teams.find((item) => item.id === teamId) ?? teams[0] ?? null;
+  const activeTeamId = team?.id ?? '';
+  const battingThis = !!current && activeTeamId === current.battingTeamId;
+  const bowlingThis = !!current && activeTeamId === current.bowlingTeamId;
+  const teamPeople = current
+    ? squadPeople(current, rosterFor, extrasFor).filter((player) =>
+        battingThis ? player.side === 'bat' : bowlingThis ? player.side === 'bowl' : false,
+      )
+    : [];
 
-  async function run(key: string, task: () => Promise<unknown>) {
+  useEffect(() => {
+    setStrike(strikeRotationMode);
+  }, [strikeRotationMode]);
+
+  useEffect(() => {
+    jobs.current.strike = () => (strike === strikeRotationMode ? null : onStrike(strike));
+  });
+
+  async function saveAll() {
     setNote('');
-    setPending(key);
+    setPending('save');
     try {
-      await task();
+      for (const job of Object.values(jobs.current)) {
+        const task = job();
+        if (task === false) return;
+        if (task) await task;
+      }
+      onCollapse();
     } catch {
       // The scoreboard mutation shows the error.
     } finally {
@@ -78,142 +106,170 @@ export function CricketFixPanel({
     <div className="space-y-4 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
       <p className="text-xs text-[var(--color-muted)]">{copy.fixHint}</p>
 
-      <div className="space-y-1">
-        <p className="text-xs font-semibold">{copy.strikeRotation}</p>
-        <div className="flex gap-2">
-          {(['AUTO', 'MANUAL'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={`h-9 rounded-lg px-3 text-sm font-semibold disabled:opacity-40 ${
-                strikeRotationMode === mode
-                  ? 'bg-[var(--color-accent)] text-[var(--color-accent-fg)]'
-                  : 'border border-[var(--color-line)] bg-[var(--color-paper)]'
-              }`}
-              disabled={pending != null || strikeRotationMode === mode}
-              onClick={() => run('strike', () => onStrike(mode))}
-            >
-              {pending === 'strike' && strikeRotationMode !== mode
-                ? '…'
-                : mode === 'AUTO'
-                  ? copy.autoRules
-                  : copy.manual}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <LimitFields
-        key={`${maxOvers}-${maxOversPerBowler}-${maxBowlersAtLimit}`}
-        copy={copy}
-        maxOvers={maxOvers}
-        maxOversPerBowler={maxOversPerBowler}
-        maxBowlersAtLimit={maxBowlersAtLimit}
-        busy={pending === 'limits'}
-        disabled={pending != null}
-        onSave={(body) => run('limits', () => onLimits(body))}
-        onNote={setNote}
-      />
-
-      {current && (
-        <div className="space-y-3">
-          {innings.length > 1 && (
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold">{copy.fixInnings}</span>
-              <select
-                className={field}
-                value={current.id}
-                onChange={(e) => setInningsId(e.target.value)}
+      <section className="space-y-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">{copy.fixGeneral}</p>
+        <div className="space-y-1">
+          <p className="text-xs font-semibold">{copy.strikeRotation}</p>
+          <div className="flex gap-2">
+            {(['AUTO', 'MANUAL'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={`h-9 rounded-lg px-3 text-sm font-semibold disabled:opacity-40 ${
+                  strike === mode
+                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-fg)]'
+                    : 'border border-[var(--color-line)] bg-[var(--color-paper)]'
+                }`}
+                disabled={pending != null}
+                onClick={() => setStrike(mode)}
               >
-                {innings.map((inn) => (
-                  <option key={inn.id} value={inn.id}>
-                    {inn.isSuperOver ? copy.superOver : `${copy.innings} ${inn.inningsNumber}`}
-                    {' · '}
-                    {inn.battingTeamName}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+                {mode === 'AUTO' ? copy.autoRules : copy.manual}
+              </button>
+            ))}
+          </div>
+        </div>
 
-          {current.status === 'IN_PROGRESS' && (
+        <LimitFields
+          key={`${maxOvers}-${maxOversPerBowler}-${maxBowlersAtLimit}`}
+          copy={copy}
+          maxOvers={maxOvers}
+          maxOversPerBowler={maxOversPerBowler}
+          maxBowlersAtLimit={maxBowlersAtLimit}
+          jobs={jobs}
+          onSave={(body) => onLimits(body)}
+          onNote={setNote}
+        />
+
+        {current && innings.length > 1 && (
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold">{copy.fixInnings}</span>
+            <select
+              className={field}
+              value={current.id}
+              onChange={(e) => setInningsId(e.target.value)}
+            >
+              {innings.map((inn) => (
+                <option key={inn.id} value={inn.id}>
+                  {inn.isSuperOver ? copy.superOver : `${copy.innings} ${inn.inningsNumber}`}
+                  {' · '}
+                  {inn.battingTeamName}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </section>
+
+      {team && (
+        <section className="space-y-3 border-t border-[var(--color-line)] pt-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">{copy.team}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {teams.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.id === activeTeamId}
+                className={`h-9 rounded-lg px-3 text-sm font-semibold disabled:opacity-40 ${
+                  item.id === activeTeamId
+                    ? 'bg-[var(--color-accent)] text-[var(--color-accent-fg)]'
+                    : 'border border-[var(--color-line)] bg-[var(--color-paper)]'
+                }`}
+                disabled={pending != null}
+                onClick={() => setTeamId(item.id)}
+              >
+                {item.name || copy.team}
+              </button>
+            ))}
+          </div>
+
+          <NameFields
+            copy={copy}
+            teamId={activeTeamId}
+            squads={squads}
+            rosterFor={rosterFor}
+            extrasFor={extrasFor}
+            jobs={jobs}
+            onRename={onRename}
+          />
+
+          {current?.status === 'IN_PROGRESS' && battingThis && (
             <CreaseFields
               key={`${current.id}:${current.strikerId ?? ''}:${current.nonStrikerId ?? ''}`}
               copy={copy}
               innings={current}
               batting={rosterFor(current.battingTeamId)}
-              busy={pending === 'crease'}
-              disabled={pending != null}
-              onSave={(body) => run('crease', () => onCrease(body))}
+              jobs={jobs}
+              onSave={(body) => onCrease(body)}
               onNote={setNote}
             />
           )}
 
-          <BallFields
-            key={current.id}
-            copy={copy}
-            innings={current}
-            batting={rosterFor(current.battingTeamId)}
-            bowling={rosterFor(current.bowlingTeamId)}
-            busy={pending === 'ball'}
-            disabled={pending != null}
-            onSave={(body) => run('ball', () => onReassign(body))}
-          />
-        </div>
-      )}
+          {current && (battingThis || bowlingThis) && (
+            <BallFields
+              key={current.id}
+              copy={copy}
+              innings={current}
+              role={battingThis ? 'bat' : 'bowl'}
+              batting={rosterFor(current.battingTeamId)}
+              bowling={rosterFor(current.bowlingTeamId)}
+              jobs={jobs}
+              onSave={(body) => onReassign(body)}
+            />
+          )}
 
-      {current?.status === 'IN_PROGRESS' &&
-        (extrasFor(current.battingTeamId).length > 0 || extrasFor(current.bowlingTeamId).length > 0) && (
-        <SubFields
-          key={`${current.id}:sub`}
-          copy={copy}
-          playing={[...rosterFor(current.battingTeamId), ...rosterFor(current.bowlingTeamId)]}
-          battingIds={rosterFor(current.battingTeamId).map((player) => player.id)}
-          battingExtras={extrasFor(current.battingTeamId)}
-          bowlingExtras={extrasFor(current.bowlingTeamId)}
-          busy={pending === 'sub'}
-          disabled={pending != null}
-          onSave={(body) => run('sub', () => onSubstitute(body))}
-          onNote={setNote}
-        />
-      )}
+          {current?.status === 'IN_PROGRESS' && teamPeople.length > 0 && (
+            <SwapFields
+              key={`${current.id}:${activeTeamId}:replace`}
+              jobKey="replace"
+              title={copy.fixExchange}
+              hint={copy.fixExchangeHint}
+              copy={copy}
+              people={teamPeople}
+              jobs={jobs}
+              onSave={(body) => onSubstitute({ ...body, moveScore: true })}
+              onNote={setNote}
+            />
+          )}
 
-      {current?.status === 'IN_PROGRESS' && (
-        <ExchangeFields
-          key={`${current.id}:${current.batting.map((row) => row.playerId).join()}`}
-          copy={copy}
-          innings={current}
-          squad={rosterFor(current.battingTeamId)}
-          busy={pending === 'replace'}
-          disabled={pending != null}
-          onSave={(body) => run('replace', () => onReplace(body))}
-          onNote={setNote}
-        />
+          {current?.status === 'IN_PROGRESS' && teamPeople.length > 0 && (
+            <SwapFields
+              key={`${current.id}:${activeTeamId}:exchange`}
+              jobKey="exchange"
+              title={copy.fixSub}
+              hint={copy.fixSubHint}
+              copy={copy}
+              people={teamPeople}
+              jobs={jobs}
+              onSave={(body) => onSubstitute({ ...body, moveScore: false })}
+              onNote={setNote}
+            />
+          )}
+        </section>
       )}
-
-      <div className="space-y-2">
-        <p className="text-xs font-semibold">{copy.fixNames}</p>
-        {(current
-          ? rosterFor(current.battingTeamId).filter(
-              (player) =>
-                player.id === current.strikerId || player.id === current.nonStrikerId,
-            )
-          : []
-        ).map((player) => (
-          <NameRow
-            key={`${player.id}:${player.name}`}
-            player={player}
-            save={copy.fixSave}
-            busy={pending === player.id}
-            disabled={pending != null}
-            onSave={(name) => run(player.id, () => onRename({ playerId: player.id, name }))}
-          />
-        ))}
-      </div>
 
       {note && <p className="text-xs text-red-700">{note}</p>}
+      <button type="button" className={saveBtn} disabled={pending != null} onClick={() => void saveAll()}>
+        {pending === 'save' ? '…' : copy.fixSave}
+      </button>
     </div>
   );
+}
+
+type Job = () => Promise<unknown> | false | null;
+type Jobs = { current: Record<string, Job> };
+type Tagged = Person & { side: 'bat' | 'bowl'; extra: boolean };
+
+function squadPeople(
+  innings: CricketInningsView,
+  rosterFor: (teamId: string) => Person[],
+  extrasFor: (teamId: string) => Person[],
+): Tagged[] {
+  return [
+    ...rosterFor(innings.battingTeamId).map((player) => ({ ...player, side: 'bat' as const, extra: false })),
+    ...extrasFor(innings.battingTeamId).map((player) => ({ ...player, side: 'bat' as const, extra: true })),
+    ...rosterFor(innings.bowlingTeamId).map((player) => ({ ...player, side: 'bowl' as const, extra: false })),
+    ...extrasFor(innings.bowlingTeamId).map((player) => ({ ...player, side: 'bowl' as const, extra: true })),
+  ];
 }
 
 function LimitFields({
@@ -221,8 +277,7 @@ function LimitFields({
   maxOvers,
   maxOversPerBowler,
   maxBowlersAtLimit,
-  busy,
-  disabled,
+  jobs,
   onSave,
   onNote,
 }: {
@@ -230,42 +285,44 @@ function LimitFields({
   maxOvers: number;
   maxOversPerBowler: number;
   maxBowlersAtLimit: number;
-  busy: boolean;
-  disabled: boolean;
+  jobs: Jobs;
   onSave: (body: {
     maxOvers: number;
     maxOversPerBowler: number;
     maxBowlersAtLimit: number;
-  }) => void;
+  }) => Promise<unknown>;
   onNote: (note: string) => void;
 }) {
   const [overs, setOvers] = useState(String(maxOvers));
   const [perBowler, setPerBowler] = useState(String(maxOversPerBowler));
   const [atLimit, setAtLimit] = useState(String(maxBowlersAtLimit));
 
-  function save() {
-    const nextOvers = Number(overs);
-    const nextPer = Number(perBowler);
-    const nextAt = Number(atLimit);
-    if (!Number.isInteger(nextOvers) || nextOvers < 0 || nextOvers > 300) {
-      onNote(copy.fixTotalOvers);
-      return;
-    }
-    if (!Number.isInteger(nextPer) || nextPer < 1 || nextPer > 999) {
-      onNote(copy.maxOversBowler);
-      return;
-    }
-    if (!Number.isInteger(nextAt) || nextAt < 1 || nextAt > 30) {
-      onNote(copy.bowlersAtMax);
-      return;
-    }
-    onNote('');
-    onSave({
-      maxOvers: nextOvers,
-      maxOversPerBowler: nextPer,
-      maxBowlersAtLimit: nextAt,
-    });
-  }
+  useEffect(() => {
+    jobs.current.limits = () => {
+      const nextOvers = Number(overs);
+      const nextPer = Number(perBowler);
+      const nextAt = Number(atLimit);
+      const same = nextOvers === maxOvers && nextPer === maxOversPerBowler && nextAt === maxBowlersAtLimit;
+      if (same) return null;
+      if (!Number.isInteger(nextOvers) || nextOvers < 0 || nextOvers > 300) {
+        onNote(copy.fixTotalOvers);
+        return false;
+      }
+      if (!Number.isInteger(nextPer) || nextPer < 1 || nextPer > 999) {
+        onNote(copy.maxOversBowler);
+        return false;
+      }
+      if (!Number.isInteger(nextAt) || nextAt < 1 || nextAt > 30) {
+        onNote(copy.bowlersAtMax);
+        return false;
+      }
+      return onSave({
+        maxOvers: nextOvers,
+        maxOversPerBowler: nextPer,
+        maxBowlersAtLimit: nextAt,
+      });
+    };
+  });
 
   return (
     <div className="space-y-2">
@@ -308,55 +365,63 @@ function LimitFields({
         </label>
       </div>
       <p className="text-[11px] text-[var(--color-muted)]">{copy.fixUnlimited}</p>
-      <button type="button" className={saveBtn} disabled={disabled} onClick={save}>
-        {busy ? '…' : copy.fixSave}
-      </button>
     </div>
   );
 }
 
-function SubFields({
+function PersonOptions({ people, label }: { people: Tagged[]; label: string }) {
+  if (people.length === 0) return null;
+  return (
+    <optgroup label={label}>
+      {people.map((player) => (
+        <option key={`${player.side}:${player.id}`} value={player.id}>{player.name}</option>
+      ))}
+    </optgroup>
+  );
+}
+
+function SwapFields({
+  jobKey,
+  title,
+  hint,
   copy,
-  playing,
-  battingIds,
-  battingExtras,
-  bowlingExtras,
-  busy,
-  disabled,
+  people,
+  jobs,
   onSave,
   onNote,
 }: {
+  jobKey: string;
+  title: string;
+  hint: string;
   copy: CricketCopy;
-  playing: Person[];
-  battingIds: string[];
-  battingExtras: Person[];
-  bowlingExtras: Person[];
-  busy: boolean;
-  disabled: boolean;
-  onSave: (body: { fromId: string; toId: string }) => void;
+  people: Tagged[];
+  jobs: Jobs;
+  onSave: (body: { fromId: string; toId: string }) => Promise<unknown>;
   onNote: (note: string) => void;
 }) {
-  const [fromId, setFromId] = useState(playing[0]?.id ?? '');
-  const extras = battingIds.includes(fromId) ? battingExtras : bowlingExtras;
+  const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
+  const targets = people.filter((player) => player.id !== fromId);
 
-  function save() {
-    if (!fromId || !toId || fromId === toId) {
-      onNote(copy.fixSub);
-      return;
-    }
-    onNote('');
-    onSave({ fromId, toId });
-  }
+  useEffect(() => {
+    jobs.current[jobKey] = () => {
+      if (!fromId || !toId) return null;
+      if (fromId === toId) {
+        onNote(title);
+        return false;
+      }
+      return onSave({ fromId, toId });
+    };
+  });
 
-  if (playing.length === 0 || (battingExtras.length === 0 && bowlingExtras.length === 0)) return null;
+  if (people.length === 0) return null;
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold">{copy.fixSub}</p>
-      <p className="text-xs text-[var(--color-muted)]">{copy.fixSubHint}</p>
+      <p className="text-xs font-semibold">{title}</p>
+      <p className="text-xs text-[var(--color-muted)]">{hint}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1">
-          <span className="text-xs text-[var(--color-muted)]">{copy.fixPlaying}</span>
+          <span className="text-xs text-[var(--color-muted)]">{copy.player}</span>
           <select
             className={field}
             value={fromId}
@@ -364,107 +429,27 @@ function SubFields({
               setFromId(e.target.value);
               setToId('');
             }}
-            aria-label={copy.fixPlaying}
+            aria-label={title}
           >
-            {playing.map((player) => (
-              <option key={player.id} value={player.id}>{player.name}</option>
-            ))}
+            <option value="">{copy.player}</option>
+            <PersonOptions people={people.filter((player) => !player.extra)} label={copy.fixPlaying} />
+            <PersonOptions people={people.filter((player) => player.extra)} label={copy.fixAdditional} />
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-[var(--color-muted)]">{copy.fixAdditional}</span>
+          <span className="text-xs text-[var(--color-muted)]">{copy.player}</span>
           <select
             className={field}
             value={toId}
             onChange={(e) => setToId(e.target.value)}
-            aria-label={copy.fixAdditional}
+            aria-label={copy.player}
           >
-            <option value="">{copy.fixAdditional}</option>
-            {extras.map((player) => (
-              <option key={player.id} value={player.id}>{player.name}</option>
-            ))}
+            <option value="">{copy.player}</option>
+            <PersonOptions people={targets.filter((player) => !player.extra)} label={copy.fixPlaying} />
+            <PersonOptions people={targets.filter((player) => player.extra)} label={copy.fixAdditional} />
           </select>
         </label>
       </div>
-      <button type="button" className={saveBtn} disabled={disabled || !toId} onClick={save}>
-        {busy ? '…' : copy.fixSave}
-      </button>
-    </div>
-  );
-}
-
-function ExchangeFields({
-  copy,
-  innings,
-  squad,
-  busy,
-  disabled,
-  onSave,
-  onNote,
-}: {
-  copy: CricketCopy;
-  innings: CricketInningsView;
-  squad: Person[];
-  busy: boolean;
-  disabled: boolean;
-  onSave: (body: { fromId: string; toId: string }) => void;
-  onNote: (note: string) => void;
-}) {
-  const onCard = innings.batting.filter((row) => !row.isOut);
-  const [fromId, setFromId] = useState(onCard[0]?.playerId ?? '');
-  const [toId, setToId] = useState('');
-  const replacements = squad.filter((player) => player.id !== fromId);
-
-  function save() {
-    if (!fromId || !toId || fromId === toId) {
-      onNote(copy.fixExchange);
-      return;
-    }
-    onNote('');
-    onSave({ fromId, toId });
-  }
-
-  if (onCard.length === 0) return null;
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-semibold">{copy.fixExchange}</p>
-      <p className="text-xs text-[var(--color-muted)]">{copy.fixExchangeHint}</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1">
-          <span className="text-xs text-[var(--color-muted)]">{copy.fixOnCard}</span>
-          <select
-            className={field}
-            value={fromId}
-            onChange={(e) => setFromId(e.target.value)}
-            aria-label={copy.fixOnCard}
-          >
-            {onCard.map((row) => (
-              <option key={row.playerId} value={row.playerId}>
-                {row.playerName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1">
-          <span className="text-xs text-[var(--color-muted)]">{copy.fixReplaceWith}</span>
-          <select
-            className={field}
-            value={toId}
-            onChange={(e) => setToId(e.target.value)}
-            aria-label={copy.fixReplaceWith}
-          >
-            <option value="">{copy.fixReplaceWith}</option>
-            {replacements.map((player) => (
-              <option key={player.id} value={player.id}>
-                {player.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <button type="button" className={saveBtn} disabled={disabled || !toId} onClick={save}>
-        {busy ? '…' : copy.fixSave}
-      </button>
     </div>
   );
 }
@@ -473,17 +458,15 @@ function CreaseFields({
   copy,
   innings,
   batting,
-  busy,
-  disabled,
+  jobs,
   onSave,
   onNote,
 }: {
   copy: CricketCopy;
   innings: CricketInningsView;
   batting: Person[];
-  busy: boolean;
-  disabled: boolean;
-  onSave: (body: { strikerId: string; nonStrikerId?: string }) => void;
+  jobs: Jobs;
+  onSave: (body: { strikerId: string; nonStrikerId?: string }) => Promise<unknown>;
   onNote: (note: string) => void;
 }) {
   const out = new Set(innings.batting.filter((row) => row.isOut).map((row) => row.playerId));
@@ -492,17 +475,20 @@ function CreaseFields({
   const options = (selected: string) =>
     batting.filter((player) => !out.has(player.id) || player.id === selected);
 
-  function save() {
-    if (!striker || (nonStriker && striker === nonStriker)) {
-      onNote(copy.fixCrease);
-      return;
-    }
-    onNote('');
-    onSave({
-      strikerId: striker,
-      ...(nonStriker ? { nonStrikerId: nonStriker } : {}),
-    });
-  }
+  useEffect(() => {
+    jobs.current.crease = () => {
+      const same = striker === (innings.strikerId ?? '') && nonStriker === (innings.nonStrikerId ?? '');
+      if (same) return null;
+      if (!striker || (nonStriker && striker === nonStriker)) {
+        onNote(copy.fixCrease);
+        return false;
+      }
+      return onSave({
+        strikerId: striker,
+        ...(nonStriker ? { nonStrikerId: nonStriker } : {}),
+      });
+    };
+  });
 
   return (
     <div className="space-y-2">
@@ -541,9 +527,6 @@ function CreaseFields({
           </select>
         </label>
       </div>
-      <button type="button" className={saveBtn} disabled={disabled} onClick={save}>
-        {busy ? '…' : copy.fixSave}
-      </button>
     </div>
   );
 }
@@ -551,24 +534,24 @@ function CreaseFields({
 function BallFields({
   copy,
   innings,
+  role,
   batting,
   bowling,
-  busy,
-  disabled,
+  jobs,
   onSave,
 }: {
   copy: CricketCopy;
   innings: CricketInningsView;
+  role: 'bat' | 'bowl';
   batting: Person[];
   bowling: Person[];
-  busy: boolean;
-  disabled: boolean;
+  jobs: Jobs;
   onSave: (body: {
     ballId: string;
     batsmanId: string;
     bowlerId: string;
     bowlerScope: 'ball' | 'over' | 'innings';
-  }) => void;
+  }) => Promise<unknown>;
 }) {
   const newestFirst = [...innings.balls].reverse();
   const [ballId, setBallId] = useState(newestFirst[0]?.id ?? '');
@@ -576,6 +559,11 @@ function BallFields({
   const [batsmanId, setBatsmanId] = useState(ball?.batsmanId ?? '');
   const [bowlerId, setBowlerId] = useState(ball?.bowlerId ?? '');
   const [scope, setScope] = useState<'ball' | 'over' | 'innings'>('ball');
+  const [seenRole, setSeenRole] = useState(role);
+  if (seenRole !== role) {
+    setSeenRole(role);
+    if (role !== 'bowl') setScope('ball');
+  }
 
   function pick(id: string) {
     const next = innings.balls.find((item) => item.id === id);
@@ -584,6 +572,21 @@ function BallFields({
     setBowlerId(next?.bowlerId ?? '');
     setScope('ball');
   }
+
+  useEffect(() => {
+    jobs.current.ball = () => {
+      if (!ball) return null;
+      const same = batsmanId === ball.batsmanId && bowlerId === ball.bowlerId && scope === 'ball';
+      if (same) return null;
+      if (!batsmanId || !bowlerId) return null;
+      return onSave({
+        ballId: ball.id,
+        batsmanId,
+        bowlerId,
+        bowlerScope: scope,
+      });
+    };
+  });
 
   if (!ball) {
     return <p className="text-xs text-[var(--color-muted)]">{copy.fixNoBalls}</p>;
@@ -610,8 +613,8 @@ function BallFields({
           ))}
         </select>
       </label>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1">
+      {role === 'bat' ? (
+        <label className="block space-y-1">
           <span className="text-xs text-[var(--color-muted)]">{copy.fixBatsman}</span>
           <select
             className={field}
@@ -626,86 +629,134 @@ function BallFields({
             ))}
           </select>
         </label>
-        <label className="space-y-1">
-          <span className="text-xs text-[var(--color-muted)]">{copy.fixBowler}</span>
-          <select
-            className={field}
-            value={bowlerId}
-            onChange={(e) => setBowlerId(e.target.value)}
-            aria-label={copy.fixBowler}
-          >
-            {bowlers.map((player) => (
-              <option key={player.id} value={player.id}>
-                {player.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label className="block space-y-1">
-        <span className="text-xs text-[var(--color-muted)]">{copy.fixBowlerScope}</span>
-        <select
-          className={field}
-          value={scope}
-          onChange={(e) => setScope(e.target.value as 'ball' | 'over' | 'innings')}
-          aria-label={copy.fixBowlerScope}
-        >
-          <option value="ball">{copy.fixScopeBall}</option>
-          <option value="over">{copy.fixScopeOver}</option>
-          <option value="innings">{copy.fixScopeInnings}</option>
-        </select>
-      </label>
-      <button
-        type="button"
-        className={saveBtn}
-        disabled={disabled || (!batsmanId && !bowlerId)}
-        onClick={() =>
-          onSave({
-            ballId: ball.id,
-            batsmanId,
-            bowlerId,
-            bowlerScope: scope,
-          })
-        }
-      >
-        {busy ? '…' : copy.fixSave}
-      </button>
+      ) : (
+        <>
+          <label className="block space-y-1">
+            <span className="text-xs text-[var(--color-muted)]">{copy.fixBowler}</span>
+            <select
+              className={field}
+              value={bowlerId}
+              onChange={(e) => setBowlerId(e.target.value)}
+              aria-label={copy.fixBowler}
+            >
+              {bowlers.map((player) => (
+                <option key={player.id} value={player.id}>
+                  {player.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs text-[var(--color-muted)]">{copy.fixBowlerScope}</span>
+            <select
+              className={field}
+              value={scope}
+              onChange={(e) => setScope(e.target.value as 'ball' | 'over' | 'innings')}
+              aria-label={copy.fixBowlerScope}
+            >
+              <option value="ball">{copy.fixScopeBall}</option>
+              <option value="over">{copy.fixScopeOver}</option>
+              <option value="innings">{copy.fixScopeInnings}</option>
+            </select>
+          </label>
+        </>
+      )}
     </div>
   );
 }
 
-function NameRow({
-  player,
-  save,
-  busy,
-  disabled,
-  onSave,
+function NameFields({
+  copy,
+  teamId,
+  squads,
+  rosterFor,
+  extrasFor,
+  jobs,
+  onRename,
 }: {
-  player: Person;
-  save: string;
-  busy: boolean;
-  disabled: boolean;
-  onSave: (name: string) => void;
+  copy: CricketCopy;
+  teamId: string;
+  squads: Array<{ id: string; name: string }>;
+  rosterFor: (teamId: string) => Person[];
+  extrasFor: (teamId: string) => Person[];
+  jobs: Jobs;
+  onRename: (body: { playerId: string; name: string }) => Promise<unknown>;
 }) {
-  const [name, setName] = useState(player.name);
-  const trimmed = name.trim().replace(/\s+/g, ' ');
+  const teams = squads.filter(
+    (team) => team.id && (rosterFor(team.id).length > 0 || extrasFor(team.id).length > 0),
+  );
+  const playing = rosterFor(teamId);
+  const extras = extrasFor(teamId);
+  const people = [...playing, ...extras];
+  const [playerId, setPlayerId] = useState(people[0]?.id ?? '');
+  const [seenTeam, setSeenTeam] = useState(teamId);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  if (seenTeam !== teamId) {
+    setSeenTeam(teamId);
+    setPlayerId(people[0]?.id ?? '');
+  }
+  const selected = people.find((player) => player.id === playerId) ?? people[0] ?? null;
+  const shown = selected ? (drafts[selected.id] ?? selected.name) : '';
+
+  useEffect(() => {
+    for (const key of Object.keys(jobs.current)) {
+      if (key.startsWith('name:')) delete jobs.current[key];
+    }
+    for (const team of teams) {
+      for (const player of [...rosterFor(team.id), ...extrasFor(team.id)]) {
+        const raw = drafts[player.id];
+        if (raw == null) continue;
+        const trimmed = raw.trim().replace(/\s+/g, ' ');
+        jobs.current[`name:${player.id}`] = () => {
+          if (!trimmed || trimmed === player.name) return null;
+          return onRename({ playerId: player.id, name: trimmed });
+        };
+      }
+    }
+  });
+
+  if (teams.length === 0) return null;
+
   return (
-    <div className="flex gap-1.5">
-      <input
-        className={field}
-        value={name}
-        maxLength={80}
-        aria-label={player.name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <button
-        type="button"
-        className={saveBtn}
-        disabled={disabled || !trimmed || trimmed === player.name}
-        onClick={() => onSave(trimmed)}
-      >
-        {busy ? '…' : save}
-      </button>
+    <div className="space-y-2">
+      <p className="text-xs font-semibold">{copy.fixNames}</p>
+      <label className="block space-y-1">
+        <span className="text-xs text-[var(--color-muted)]">{copy.player}</span>
+        <select
+          className={field}
+          value={selected?.id ?? ''}
+          onChange={(e) => setPlayerId(e.target.value)}
+          aria-label={copy.player}
+        >
+          {playing.length > 0 && (
+            <optgroup label={copy.fixPlaying}>
+              {playing.map((player) => (
+                <option key={player.id} value={player.id}>
+                  {player.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {extras.length > 0 && (
+            <optgroup label={copy.fixAdditional}>
+              {extras.map((player) => (
+                <option key={player.id} value={player.id}>
+                  {player.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </label>
+      {selected && (
+        <input
+          className={field}
+          value={shown}
+          maxLength={80}
+          aria-label={selected.name}
+          onChange={(e) => setDrafts((prev) => ({ ...prev, [selected.id]: e.target.value }))}
+        />
+      )}
     </div>
   );
 }

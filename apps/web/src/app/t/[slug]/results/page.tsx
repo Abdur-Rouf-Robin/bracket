@@ -36,7 +36,7 @@ export default function ResultsPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <TournamentBrandStyle tournament={data} as="main" className="mx-auto max-w-5xl px-6 py-10">
+      <TournamentBrandStyle tournament={data} as="main" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         {isLoading && <p className="text-[var(--color-muted)]">Loading…</p>}
         {error && <p className="text-red-500">{error instanceof Error ? error.message : 'Not found'}</p>}
         {data && (
@@ -44,7 +44,7 @@ export default function ResultsPage() {
             <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
               <div>
                 <Link href={`/t/${slug}`} className="text-xs text-[var(--color-accent)] hover:underline">← {data.name}</Link>
-                <h1 className="font-display mt-1 text-4xl font-bold">{completed ? 'Final results' : 'Results'}</h1>
+                <h1 className="font-display mt-1 text-3xl font-bold sm:text-4xl">{completed ? 'Final results' : 'Results'}</h1>
                 <p className="mt-1 text-sm text-[var(--color-muted)]">
                   {data.game?.name ? `${data.game.name} · ` : ''}{data.format?.replaceAll('_', ' ')} · {data.teams.length} participants
                 </p>
@@ -78,8 +78,8 @@ export default function ResultsPage() {
             )}
 
             {placements.length > 0 ? (
-              <section className="gaming-card mt-8 overflow-hidden rounded-2xl">
-                <table className="w-full text-sm">
+              <section className="gaming-card mt-8 overflow-x-auto rounded-2xl">
+                <table className="w-full min-w-[20rem] text-sm">
                   <thead className="bg-[var(--color-surface)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
                     <tr><th className="px-4 py-2">Place</th><th className="px-4 py-2">Participant</th><th className="px-4 py-2 text-right">Record</th></tr>
                   </thead>
@@ -128,13 +128,13 @@ function ShareBtn({ href, label, icon }: { href: string; label: string; icon?: R
 
 function ChampionCard({ team, tournament }: { team: Team; tournament: Tournament }) {
   return (
-    <div className="gaming-card relative mb-6 overflow-hidden rounded-2xl p-8 text-center">
+    <div className="gaming-card relative mb-6 overflow-hidden rounded-2xl p-4 text-center sm:p-8">
       <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top,var(--color-accent)_0%,transparent_60%)] opacity-20" />
       <Trophy className="mx-auto h-10 w-10 text-amber-400" />
       <p className="mt-2 text-xs uppercase tracking-[0.3em] text-[var(--color-muted)]">Champion</p>
-      <div className="mt-2 flex items-center justify-center gap-3">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
         {team.logoUrl && <img src={team.logoUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />}
-        <h2 className="font-display text-4xl font-bold">{team.name}</h2>
+        <h2 className="font-display text-2xl font-bold sm:text-4xl">{team.name}</h2>
       </div>
       {team.players?.length ? <p className="mt-2 text-sm text-[var(--color-muted)]">{team.players.map((p) => p.name).join(' · ')}</p> : null}
       <p className="mt-3 text-sm text-[var(--color-muted)]">{tournament.name}</p>

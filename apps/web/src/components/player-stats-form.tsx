@@ -87,16 +87,47 @@ export function draftsToPayload(
   });
 }
 
+export function statDraftFilled(draft: PlayerStatDraft | undefined) {
+  if (!draft) return false;
+  return (Object.keys(emptyStatDraft()) as (keyof PlayerStatDraft)[]).some(
+    (key) => draft[key].trim() !== '',
+  );
+}
+
+/** Players with a result entered, keeping at most `maxPerTeam` on each side. */
+export function filledResultPlayers(
+  players: TeamPlayer[],
+  drafts: Record<string, PlayerStatDraft>,
+  maxPerTeam?: number,
+) {
+  const byTeam = new Map<string, TeamPlayer[]>();
+  for (const player of players) {
+    if (!statDraftFilled(drafts[player.id])) continue;
+    const list = byTeam.get(player.teamId) ?? [];
+    list.push(player);
+    byTeam.set(player.teamId, list);
+  }
+  let overflow = false;
+  const kept: TeamPlayer[] = [];
+  for (const list of byTeam.values()) {
+    if (maxPerTeam != null && list.length > maxPerTeam) overflow = true;
+    kept.push(...(maxPerTeam == null ? list : list.slice(0, maxPerTeam)));
+  }
+  return { players: kept, overflow };
+}
+
 function playersForTeams(
   teams: Team[],
   homeTeamId: string | null,
   awayTeamId: string | null,
 ): { home: TeamPlayer[]; away: TeamPlayer[] } {
-  const home = teams.find((t) => t.id === homeTeamId);
-  const away = teams.find((t) => t.id === awayTeamId);
+  const squad = (team: Team | undefined) => {
+    if (!team) return [];
+    return (team.players ?? []).map((p) => ({ ...p, teamId: team.id }));
+  };
   return {
-    home: (home?.players ?? []).map((p) => ({ ...p, teamId: home!.id })),
-    away: (away?.players ?? []).map((p) => ({ ...p, teamId: away!.id })),
+    home: squad(teams.find((t) => t.id === homeTeamId)),
+    away: squad(teams.find((t) => t.id === awayTeamId)),
   };
 }
 
@@ -116,6 +147,7 @@ export function PlayerStatsForm({
   settingsWeights,
   showDiscipline = false,
   statFields,
+  maxPerTeam,
 }: {
   teams: Team[];
   homeTeamId: string | null;
@@ -134,6 +166,8 @@ export function PlayerStatsForm({
   statFields?: Array<
     'goals' | 'assists' | 'points' | 'kills' | 'deaths' | 'rating' | 'yellowCards' | 'redCards'
   >;
+  /** How many players on one team can have a result filled in. */
+  maxPerTeam?: number;
 }) {
   const { home, away } = playersForTeams(teams, homeTeamId, awayTeamId);
   const all = [...home, ...away];
@@ -216,13 +250,17 @@ export function PlayerStatsForm({
     label: string,
     players: TeamPlayer[],
   ) {
+    const filled = players.filter((player) => statDraftFilled(drafts[player.id])).length;
     return (
       <div className="space-y-3">
         <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-accent)]">
           {label}
+          {maxPerTeam != null ? ` · fill ${Math.min(filled, maxPerTeam)} of ${maxPerTeam}` : ''}
         </p>
         {players.map((p) => {
           const d = drafts[p.id] ?? emptyStatDraft();
+          const filledThis = statDraftFilled(d);
+          const locked = maxPerTeam != null && !filledThis && filled >= maxPerTeam;
           const row = suggestedMvp?.rows.find((r) => r.playerId === p.id);
           return (
             <div
@@ -242,12 +280,7 @@ export function PlayerStatsForm({
                   </span>
                 )}
               </div>
-              <div
-                className={`grid gap-2 grid-cols-3 sm:grid-cols-${Math.min(6, visibleFields.length)}`}
-                style={{
-                  gridTemplateColumns: `repeat(${Math.min(visibleFields.length, 6)}, minmax(0, 1fr))`,
-                }}
-              >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {visibleFields.map(([field, short]) => (
                   <div key={field}>
                     <Label className="text-[10px]">{short}</Label>
@@ -257,8 +290,9 @@ export function PlayerStatsForm({
                       max={field === 'rating' ? 10 : undefined}
                       step={field === 'rating' ? 0.1 : 1}
                       value={d[field]}
+                      disabled={locked}
                       onChange={(e) => onChange(p.id, field, e.target.value)}
-                      className="mt-0.5 h-8 text-sm"
+                      className="mt-0.5 h-11 text-base sm:h-8 sm:text-sm"
                     />
                   </div>
                 ))}
@@ -279,6 +313,9 @@ export function PlayerStatsForm({
           {mvpMode === 'AUTO'
             ? ' MVP is auto-calculated from stats + win bonus.'
             : ' Pick MVP manually below.'}
+          {maxPerTeam != null
+            ? ` Every player is listed. Fill results for ${maxPerTeam} of them on each team.`
+            : ''}
         </p>
       </div>
 
@@ -312,10 +349,13 @@ export function PlayerStatsForm({
   );
 }
 
-export function getPlayersForMatch(teams: Team[], match: {
-  homeTeamId: string | null;
-  awayTeamId: string | null;
-}): TeamPlayer[] {
+export function getPlayersForMatch(
+  teams: Team[],
+  match: {
+    homeTeamId: string | null;
+    awayTeamId: string | null;
+  },
+): TeamPlayer[] {
   const { home, away } = playersForTeams(
     teams,
     match.homeTeamId,

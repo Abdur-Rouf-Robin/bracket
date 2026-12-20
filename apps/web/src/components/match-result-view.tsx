@@ -199,7 +199,10 @@ export function matchToResultData(
     round: m.round,
     bracketSide: m.bracketSide,
     roundLabel: resolveRoundLabel(m.round, settings, totalRounds),
-    allowPercent: tournament.allowPercent,
+    allowPercent:
+      tournament.allowPercent ||
+      m.homePercent != null ||
+      m.awayPercent != null,
     status: m.status,
     home: {
       id: m.homeTeamId,
@@ -386,7 +389,7 @@ function ScoreBlock({
         <div className="flex items-center justify-center gap-4">
           <span
             className={`font-display tabular-nums ${
-              compact ? 'text-3xl' : 'text-5xl'
+              compact ? 'text-3xl' : 'text-4xl sm:text-5xl'
             } font-bold ${home.isWinner ? 'text-emerald-400' : 'text-white/90'}`}
           >
             {formatTeamScore(home)}
@@ -394,7 +397,7 @@ function ScoreBlock({
           <span className="text-lg font-light text-white/40">:</span>
           <span
             className={`font-display tabular-nums ${
-              compact ? 'text-3xl' : 'text-5xl'
+              compact ? 'text-3xl' : 'text-4xl sm:text-5xl'
             } font-bold ${away.isWinner ? 'text-emerald-400' : 'text-white/90'}`}
           >
             {formatTeamScore(away)}
@@ -481,19 +484,25 @@ function TeamColumn({
   align,
   compact,
   hideSeeds,
+  rowOnMobile,
 }: {
   side: MatchResultData['home'];
   align: 'left' | 'right';
   compact?: boolean;
   hideSeeds?: boolean;
+  rowOnMobile?: boolean;
 }) {
   const team = teamFromShare(side);
   const color = teamColor(team);
 
   return (
     <div
-      className={`flex flex-1 flex-col gap-2 ${
-        align === 'left' ? 'items-start text-left' : 'items-end text-right'
+      className={`flex min-w-0 gap-2 ${
+        rowOnMobile
+          ? `w-full flex-row items-center sm:flex-1 sm:flex-col ${
+              align === 'left' ? 'sm:items-start sm:text-left' : 'flex-row-reverse sm:items-end sm:text-right'
+            }`
+          : `flex-1 flex-col ${align === 'left' ? 'items-start text-left' : 'items-end text-right'}`
       } ${side.isWinner ? '' : 'opacity-80'}`}
     >
       <TeamLogo
@@ -502,10 +511,10 @@ function TeamColumn({
         poolColor={side.poolColor}
         size={compact ? 'md' : 'xl'}
       />
-      <div className={align === 'left' ? 'items-start' : 'items-end'}>
+      <div className={`min-w-0 max-w-full ${rowOnMobile ? 'flex-1' : ''} ${align === 'left' ? 'items-start text-left' : 'items-end text-right'}`}>
         <p
           className={`font-display font-bold leading-tight text-white ${
-            compact ? 'text-sm' : 'text-lg'
+            compact ? 'text-sm' : 'text-base sm:text-lg'
           } ${side.isWinner ? 'text-emerald-300' : ''}`}
         >
           {side.name}
@@ -522,7 +531,7 @@ function TeamColumn({
         )}
       </div>
       <div
-        className="h-1 w-full max-w-[120px] rounded-full"
+        className={`h-1 w-full max-w-[120px] rounded-full ${rowOnMobile ? 'hidden sm:block' : ''}`}
         style={{ backgroundColor: color }}
       />
     </div>
@@ -564,8 +573,75 @@ export function MatchResultView({
     return (
       <>
       <div
-        className={`flex items-stretch gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] p-2 ${className}`}
+        className={`rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] p-2 ${className}`}
       >
+        <div className="flex flex-col gap-2 sm:hidden">
+          {([
+            ['home', data.home],
+            ['away', data.away],
+          ] as const).map(([side, team]) => (
+            <div
+              key={side}
+              className={`flex items-center gap-2 rounded-lg px-2 py-2 ${
+                team.isWinner ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : ''
+              }`}
+            >
+              <TeamLogo team={teamFromShare(team)} name={team.name} size="md" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold leading-snug">{team.name}</p>
+                {team.isWinner && (
+                  <div className="mt-1">
+                    <WinnerBadge />
+                  </div>
+                )}
+              </div>
+              {showScore && (
+                <p className="font-display shrink-0 text-lg font-bold tabular-nums">
+                  {formatTeamScore(team)}
+                </p>
+              )}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-1 text-center">
+            {data.setsLine && (
+              <p className="text-[10px] font-medium tabular-nums text-[var(--color-muted)]">
+                {data.setsLine}
+              </p>
+            )}
+            {showPercent && (
+              <p className="text-[10px] font-semibold tabular-nums text-[var(--color-muted)]">
+                {data.home.percent ?? '—'}% / {data.away.percent ?? '—'}%
+              </p>
+            )}
+            {data.isDraw && (
+              <span className="text-[10px] font-bold uppercase text-[var(--color-muted)]">
+                Draw
+              </span>
+            )}
+            {data.isForfeit && (
+              <span className="text-[10px] font-bold uppercase text-amber-700">
+                Walkover
+              </span>
+            )}
+            {data.legNumber === 1 && (
+              <span className="text-[10px] font-semibold text-[var(--color-muted)]">
+                Leg 1
+              </span>
+            )}
+            {data.legNumber === 2 && (
+              <span className="text-[10px] font-semibold text-[var(--color-muted)]">
+                Leg 2
+              </span>
+            )}
+            {data.bestOf != null && data.bestOf > 1 && (
+              <span className="text-[10px] font-semibold text-indigo-700">
+                Bo{data.bestOf}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="hidden items-stretch gap-2 sm:flex">
         <div
           className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 ${
             data.home.isWinner ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : ''
@@ -638,6 +714,7 @@ export function MatchResultView({
           </div>
           <TeamLogo team={teamFromShare(data.away)} name={data.away.name} size="md" />
         </div>
+        </div>
       </div>
       {data.attachmentUrl && (
         <MatchAttachmentLink
@@ -696,7 +773,7 @@ export function MatchResultView({
         }}
       />
 
-      <div className={`relative ${isShare ? 'p-8' : 'p-5'}`}>
+      <div className={`relative ${isShare ? 'p-4 sm:p-8' : 'p-4 sm:p-5'}`}>
         <div className="text-center">
           {data.tournamentName && (
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-accent)]">
@@ -706,17 +783,17 @@ export function MatchResultView({
           <p className="mt-1 text-xs text-white/50">{meta}</p>
         </div>
 
-        <div className={`mt-6 flex items-center gap-4 ${isShare ? 'gap-8' : ''}`}>
-          <TeamColumn side={data.home} align="left" compact={!isShare} hideSeeds={hideSeeds} />
-          <div className="flex shrink-0 flex-col items-center justify-center px-2">
+        <div className={`mt-6 ${isShare ? 'flex items-center gap-8' : 'flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-4'}`}>
+          <TeamColumn side={data.home} align="left" compact={!isShare} hideSeeds={hideSeeds} rowOnMobile={!isShare} />
+          <div className={`flex shrink-0 flex-col items-center justify-center px-1 sm:px-2 ${isShare ? '' : 'w-full sm:w-auto'}`}>
             <span className="font-display text-xs font-bold uppercase tracking-widest text-white/30">
               VS
             </span>
-            <div className="mt-3 w-full min-w-[140px]">
+            <div className={`mt-3 w-full ${isShare ? 'min-w-[140px]' : 'sm:min-w-[140px]'}`}>
               <ScoreBlock data={data} compact={!isShare} />
             </div>
           </div>
-          <TeamColumn side={data.away} align="right" compact={!isShare} hideSeeds={hideSeeds} />
+          <TeamColumn side={data.away} align="right" compact={!isShare} hideSeeds={hideSeeds} rowOnMobile={!isShare} />
         </div>
 
         {!data.isDraw && data.winner && (

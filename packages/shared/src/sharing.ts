@@ -184,6 +184,10 @@ export type SearchResultItem = {
   venueName: string | null;
   venueType: string | null;
   isLive?: boolean;
+  createdById?: string;
+  registrationOpen?: boolean;
+  entryFeeCents?: number;
+  currency?: string;
 };
 
 export type SearchFacets = {

@@ -151,7 +151,7 @@ export function FootballScoreboard({
 
   return (
     <div>
-      <div className="sticky top-16 z-40 -mx-3 border-b border-[var(--color-line)] bg-[var(--color-paper)]/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4">
+      <div className="sticky top-[calc(var(--header-h)+env(safe-area-inset-top,0px))] z-40 -mx-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-3 sm:-mx-4 sm:px-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1 text-right">
             <p className="truncate text-sm font-semibold">{data.homeTeamName}</p>
@@ -221,7 +221,7 @@ export function FootballScoreboard({
                     type="button"
                     aria-pressed={playerName === player.name}
                     onClick={() => setPlayerName(player.name)}
-                    className={`rounded-full border px-3 py-1 text-sm ${
+                    className={`min-h-10 rounded-full border px-3 py-2 text-sm ${
                       playerName === player.name
                         ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-accent-fg)]'
                         : 'border-[var(--color-line)]'
@@ -278,11 +278,11 @@ export function FootballScoreboard({
           <li className="text-sm text-[var(--color-muted)]">{copy.noGoalsYet}</li>
         )}
         {data.actions.map((action) => (
-          <li key={action.id} className="flex items-center justify-between gap-3 text-sm">
+          <li key={action.id} className="flex flex-wrap items-center justify-between gap-2 text-sm sm:flex-nowrap sm:gap-3">
             <span className="min-w-0 flex-1">
               {canEdit ? (
                 <select
-                  className="h-8 max-w-[8.5rem] rounded-md border border-[var(--color-line)] bg-transparent px-1 text-xs"
+                  className="h-11 max-w-full rounded-md border border-[var(--color-line)] bg-transparent px-1 text-base sm:h-8 sm:max-w-[8.5rem] sm:text-xs"
                   value={action.kind}
                   aria-label={copy.kindWord}
                   disabled={updateLine.isPending}
@@ -302,7 +302,7 @@ export function FootballScoreboard({
                 <Input
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  className="ml-2 inline-flex h-8 w-32"
+                  className="ml-2 inline-flex h-11 w-32 sm:h-8"
                   maxLength={40}
                   aria-label={copy.playerName}
                   onKeyDown={(event) => {
@@ -319,7 +319,7 @@ export function FootballScoreboard({
             <span className="flex items-center gap-1">
               {canEdit ? (
                 <select
-                  className="h-8 max-w-[8rem] rounded-md border border-[var(--color-line)] bg-transparent px-1 text-xs"
+                  className="h-11 max-w-[9.5rem] rounded-md border border-[var(--color-line)] bg-transparent px-1 text-base sm:h-8 sm:max-w-[8rem] sm:text-xs"
                   value={action.side}
                   aria-label={copy.sideWord}
                   disabled={updateLine.isPending}

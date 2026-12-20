@@ -218,6 +218,7 @@ export type Registration = {
   paymentStatus: 'FREE' | 'UNPAID' | 'PAID' | 'REFUNDED';
   amountCents: number;
   currency: string;
+  paymentReference?: string | null;
   notes?: string | null;
   createdAt: string;
 };

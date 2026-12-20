@@ -1,30 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { detectSport } from '@bracket/shared';
-import { Pencil, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { SportTournamentList, type SportTournamentRow } from '@/components/sport-tournament-list';
 import { api } from '@/lib/api';
+import { createOrUpcomingHref, isPlatformAdmin } from '@/lib/announce';
 import { useAuth } from '@/lib/auth';
-import type { Tournament } from '@/lib/types';
-
-type BrowseRow = Pick<
-  Tournament,
-  'id' | 'name' | 'slug' | 'status' | 'format' | 'startAt' | 'game' | 'createdById'
-> & { _count?: { teams: number; matches: number } };
 
 const PLAYING_METHODS = [
   'Create a Cricket tournament (Round Robin → playoffs preset).',
@@ -38,31 +22,12 @@ const PLAYING_METHODS = [
 ];
 
 export default function CricketSportPage() {
-  const { user, token } = useAuth();
-  const qc = useQueryClient();
-  const [pendingDelete, setPendingDelete] = useState<BrowseRow | null>(null);
+  const { user } = useAuth();
   const { data = [], isLoading, isError, error } = useQuery({
     queryKey: ['tournaments-browse'],
-    queryFn: () => api<BrowseRow[]>('/tournaments/browse'),
+    queryFn: () => api<SportTournamentRow[]>('/tournaments/browse'),
     retry: 1,
     staleTime: 60_000,
-  });
-
-  const remove = useMutation({
-    mutationFn: (row: BrowseRow) => {
-      const path =
-        user?.role === 'ADMIN' && row.createdById !== user.id
-          ? `/admin/tournaments/${row.id}`
-          : `/tournaments/${row.id}`;
-      return api(path, { method: 'DELETE', token });
-    },
-    onSuccess: () => {
-      toast.success('Tournament deleted');
-      setPendingDelete(null);
-      void qc.invalidateQueries({ queryKey: ['tournaments-browse'] });
-      void qc.invalidateQueries({ queryKey: ['my-tournaments'] });
-    },
-    onError: (err: Error) => toast.error(err.message || 'Could not delete tournament'),
   });
 
   const cricketTournaments = data.filter(
@@ -73,12 +38,12 @@ export default function CricketSportPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <SportNav />
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-8">
           <p className="text-sm uppercase tracking-wide text-[var(--color-accent)]">
             Cricket mode
           </p>
-          <h1 className="font-display text-4xl font-bold">Ball-by-ball scoreboard</h1>
+          <h1 className="font-display text-3xl font-bold sm:text-4xl">Ball-by-ball scoreboard</h1>
           <p className="mt-2 max-w-2xl text-[var(--color-muted)]">
             Full cricket scoring — overs, runs per ball, wickets, batting & bowling
             cards, fall of wickets, and live chase targets. Integrated with tournament
@@ -101,7 +66,7 @@ export default function CricketSportPage() {
             </span>
           </Link>
           <Link
-            href="/tournaments/new"
+            href={createOrUpcomingHref(user?.role)}
             className="gaming-card rounded-xl p-6 transition hover:border-[var(--color-accent)]/50"
           >
             <p className="text-xs uppercase tracking-wide text-[var(--color-accent)]">Tournament mode</p>
@@ -110,7 +75,7 @@ export default function CricketSportPage() {
               Full league or knockout with standings, brackets, and cricket scoreboard linked to each fixture.
             </p>
             <span className="mt-4 inline-block text-sm font-semibold text-[var(--color-accent)]">
-              New cricket tournament →
+              {isPlatformAdmin(user?.role) ? 'New cricket tournament →' : 'See upcoming tournaments →'}
             </span>
           </Link>
         </div>
@@ -122,10 +87,10 @@ export default function CricketSportPage() {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          {user && (
+          {isPlatformAdmin(user?.role) && (
             <Link
-              href="/tournaments/new"
-              className="mt-5 inline-block rounded-md bg-[var(--color-accent)] px-5 py-2 text-sm font-bold text-[#041018]"
+              href="/tournaments/announce"
+              className="mt-5 inline-flex min-h-11 items-center rounded-md bg-[var(--color-accent)] px-5 py-2 text-sm font-bold text-[#041018]"
             >
               New cricket tournament
             </Link>
@@ -147,79 +112,7 @@ export default function CricketSportPage() {
             No public cricket tournaments yet. Create one and select the Cricket game preset.
           </p>
         )}
-        <ul className="space-y-3">
-          {cricketTournaments.map((t) => {
-            const canChange = !!user && (user.role === 'ADMIN' || t.createdById === user.id);
-            return (
-              <li
-                key={t.id}
-                className="gaming-card flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4"
-              >
-                <Link href={`/t/${t.slug}/manage?tab=matches`} className="min-w-0 flex-1">
-                  <h3 className="font-display text-lg font-bold">{t.name}</h3>
-                  <p className="text-sm text-[var(--color-muted)]">
-                    {t.format?.replaceAll('_', ' ')} · {t.status}
-                  </p>
-                </Link>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <Link
-                    href={`/t/${t.slug}/manage?tab=matches`}
-                    className="text-sm text-[var(--color-accent)]"
-                  >
-                    Manage matches →
-                  </Link>
-                  {canChange && (
-                    <>
-                      <Button size="sm" variant="outline" asChild>
-                        <Link
-                          href={`/t/${t.slug}/manage?tab=settings&sub=tournament`}
-                          aria-label={`Edit ${t.name}`}
-                          title="Edit"
-                        >
-                          <Pencil /> Edit
-                        </Link>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="text-[var(--color-danger)] hover:text-[var(--color-danger)]"
-                        aria-label={`Delete ${t.name}`}
-                        title="Delete"
-                        onClick={() => setPendingDelete(t)}
-                      >
-                        <Trash2 /> Delete
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-
-        <Dialog open={!!pendingDelete} onOpenChange={(open) => !open && !remove.isPending && setPendingDelete(null)}>
-          <DialogContent size="sm">
-            <DialogHeader>
-              <DialogTitle>Delete “{pendingDelete?.name}”?</DialogTitle>
-              <DialogDescription>
-                This permanently removes the tournament, its teams, matches, and results.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setPendingDelete(null)} disabled={remove.isPending}>
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                loading={remove.isPending}
-                onClick={() => pendingDelete && remove.mutate(pendingDelete)}
-              >
-                <Trash2 /> Delete tournament
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <SportTournamentList tournaments={cricketTournaments} manageLabel="Manage matches" />
       </main>
     </div>
   );

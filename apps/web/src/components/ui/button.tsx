@@ -24,11 +24,11 @@ export const buttonVariants = cva(
           'bg-gradient-to-r from-[#f5b83d] to-[#f97316] text-[#1a1000] shadow-sm hover:brightness-105',
       },
       size: {
-        sm: 'h-8 px-3 text-xs [&_svg]:size-3.5',
-        md: 'h-10 px-4 text-sm [&_svg]:size-4',
+        sm: 'h-10 px-3 text-xs sm:h-8 [&_svg]:size-3.5',
+        md: 'h-11 px-4 text-sm sm:h-10 [&_svg]:size-4',
         lg: 'h-12 px-6 text-base [&_svg]:size-5',
-        icon: 'size-9 p-0 [&_svg]:size-4',
-        'icon-sm': 'size-8 p-0 [&_svg]:size-3.5',
+        icon: 'size-11 p-0 sm:size-9 [&_svg]:size-4',
+        'icon-sm': 'size-10 p-0 sm:size-8 [&_svg]:size-3.5',
       },
     },
     defaultVariants: {

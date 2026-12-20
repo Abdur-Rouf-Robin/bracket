@@ -99,6 +99,10 @@ export function BracketGenerator() {
       router.push(`/register?next=${encodeURIComponent('/bracket-generator')}`);
       return;
     }
+    if (user.role !== 'ADMIN') {
+      toast.error('Only an admin can save a tournament online.');
+      return;
+    }
     setSaving(true);
     try {
       const teamNames = preview.teams.map((t) => t.name);
@@ -142,7 +146,7 @@ export function BracketGenerator() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
-      <aside className="card no-print h-fit space-y-5 p-5 lg:sticky lg:top-24">
+      <aside className="card no-print h-fit space-y-5 p-4 sm:p-5 lg:sticky lg:top-24">
         {restored && (
           <p className="rounded-md bg-[var(--color-accent)]/10 px-3 py-2 text-xs text-[var(--color-accent)]">
             Restored your draft from earlier.
@@ -167,7 +171,7 @@ export function BracketGenerator() {
                   type="button"
                   onClick={() => setMode(m)}
                   aria-pressed={mode === m}
-                  className={`rounded px-2 py-0.5 font-semibold ${mode === m ? 'bg-[var(--color-accent)] text-[var(--color-accent-fg)]' : 'text-[var(--color-muted)]'}`}
+                  className={`min-h-10 rounded px-2 py-1 font-semibold sm:min-h-0 sm:py-0.5 ${mode === m ? 'bg-[var(--color-accent)] text-[var(--color-accent-fg)]' : 'text-[var(--color-muted)]'}`}
                 >
                   {m === 'names' ? 'Names' : 'Size'}
                 </button>
@@ -204,7 +208,7 @@ export function BracketGenerator() {
               />
               <div className="flex flex-wrap gap-1">
                 {[4, 8, 16, 32, 64].map((n) => (
-                  <button key={n} type="button" onClick={() => setSize(n)} className={`rounded-md border px-2 py-1 text-xs font-semibold ${size === n ? 'border-[var(--color-accent)] text-[var(--color-accent)]' : 'border-[var(--color-line)] text-[var(--color-muted)]'}`}>
+                  <button key={n} type="button" onClick={() => setSize(n)} className={`min-h-10 rounded-md border px-2 py-1 text-xs font-semibold sm:min-h-0 ${size === n ? 'border-[var(--color-accent)] text-[var(--color-accent)]' : 'border-[var(--color-line)] text-[var(--color-muted)]'}`}>
                     {n}
                   </button>
                 ))}
@@ -241,7 +245,7 @@ export function BracketGenerator() {
             <Save /> Save & manage online
           </Button>
           <p className="text-center text-[11px] text-[var(--color-muted)]">
-            {user ? 'Creates a live tournament you can run from any device.' : 'Free account · live results, sign-ups, sharing.'}
+            {user?.role === 'ADMIN' ? 'Creates a live tournament you can run from any device.' : 'Print or export the bracket. Only an admin can publish a tournament.'}
           </p>
         </div>
       </aside>

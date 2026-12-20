@@ -2,7 +2,7 @@
 
 import {
   formatShareDateTime,
-  resolveRoundLabel,
+  matchResultSquadLimit,
   resolveGameProfile,
   summarizeSets,
   type GameProfile,
@@ -10,7 +10,9 @@ import {
   type TournamentSettings,
 } from '@bracket/shared';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { statusClasses } from '@/components/schedule/schedule-shared';
 import { CricketMatchEntryOptions } from '@/components/cricket-match-entry-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -22,6 +24,7 @@ import {
   draftsFromMatchStats,
   draftsToPayload,
   emptyStatDraft,
+  filledResultPlayers,
   getPlayersForMatch,
   type PlayerStatDraft,
 } from '@/components/player-stats-form';
@@ -29,6 +32,7 @@ import { api } from '@/lib/api';
 import type { Match, Tournament } from '@/lib/types';
 import {
   buildMatchMetaFromDraft,
+  cocPlayerStats,
   GameMatchEntryFields,
   setDraftsFromMatch,
   setsFromDraft,
@@ -74,7 +78,25 @@ function defaultDraft(m: Match): MatchDraft {
     homeMapsWon: meta?.homeMapsWon != null ? String(meta.homeMapsWon) : '',
     awayMapsWon: meta?.awayMapsWon != null ? String(meta.awayMapsWon) : '',
     sets: setDraftsFromMatch(m.sets),
+    attacks: attackDrafts(m),
   };
+}
+
+function attackDrafts(m: Match) {
+  const rows = (team: Match['homeTeam']) => {
+    const players = [...(team?.players ?? [])].sort((a, b) => a.order - b.order);
+    const list = players;
+    return list.map((player) => {
+      const stat = m.playerStats?.find((row) => row.playerId === player.id);
+      return {
+        playerId: player.id,
+        teamId: player.teamId || team!.id,
+        stars: stat ? String(stat.goals) : '',
+        destruction: stat && stat.points ? String(stat.points) : '',
+      };
+    });
+  };
+  return [...rows(m.homeTeam), ...rows(m.awayTeam)];
 }
 
 function isEliminationMatch(tournament: Tournament, m: Match) {
@@ -178,8 +200,11 @@ export function MatchEntryBoard({
   const [error, setError] = useState('');
   const [matchErrors, setMatchErrors] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const settings = (tournament.settings ?? {}) as TournamentSettings;
+  const maxPerTeam = matchResultSquadLimit(settings);
   const gameProfile = useMemo(
     () => resolveGameProfile({ gameName: tournament.game?.name }),
     [tournament.game?.name],
@@ -334,7 +359,7 @@ export function MatchEntryBoard({
             ? 'away'
             : undefined;
 
-      const players = getPlayersForMatch(tournament.teams, match);
+      const everyone = getPlayersForMatch(tournament.teams, match);
       let playerDrafts = draft.playerDrafts;
       if (
         !Object.keys(playerDrafts).length &&
@@ -342,7 +367,7 @@ export function MatchEntryBoard({
         draft.showDetails
       ) {
         playerDrafts = draftsFromMatchStats(
-          players,
+          everyone,
           match.playerStats.map((s) => ({
             playerId: s.playerId,
             goals: s.goals,
@@ -354,6 +379,7 @@ export function MatchEntryBoard({
           })),
         );
       }
+      const players = filledResultPlayers(everyone, playerDrafts, maxPerTeam).players;
 
       return api(`/matches/${match.id}/result`, {
         method: 'PATCH',
@@ -373,9 +399,11 @@ export function MatchEntryBoard({
           forfeitSide,
           mvpPlayerId: draft.mvpPlayerId || null,
           playerStats:
-            players.length > 0
-              ? draftsToPayload(playerDrafts, players)
-              : [],
+            matchEntryMode === 'coc-war' && draft.attacks.length
+              ? cocPlayerStats(draft.attacks)
+              : players.length > 0
+                ? draftsToPayload(playerDrafts, players)
+                : [],
           etHomeScore: draft.etHomeScore === '' ? null : Number(draft.etHomeScore),
           etAwayScore: draft.etAwayScore === '' ? null : Number(draft.etAwayScore),
           penHomeScore: draft.penHomeScore === '' ? null : Number(draft.penHomeScore),
@@ -397,6 +425,7 @@ export function MatchEntryBoard({
         delete next[match.id];
         return next;
       });
+      setSelectedId(null);
       await qc.invalidateQueries({ queryKey: ['tournament', slug] });
       await qc.invalidateQueries({ queryKey: ['tournament-mvp', slug] });
     },
@@ -419,6 +448,30 @@ export function MatchEntryBoard({
   function submit(match: Match, quick?: 'home' | 'away' | 'draw' | 'forfeit-home' | 'forfeit-away') {
     const draft = getDraft(match);
     if (!quick) {
+      if (matchEntryMode === 'coc-war') {
+        const filledByTeam = new Map<string, number>();
+        for (const row of draft.attacks) {
+          if (row.stars === '' && row.destruction === '') continue;
+          filledByTeam.set(row.teamId, (filledByTeam.get(row.teamId) ?? 0) + 1);
+        }
+        if ([...filledByTeam.values()].some((count) => count > maxPerTeam)) {
+          const message = `Each team can have results filled for ${maxPerTeam} players.`;
+          setError(message);
+          setMatchErrors((prev) => ({ ...prev, [match.id]: message }));
+          return;
+        }
+      }
+      const filled = filledResultPlayers(
+        getPlayersForMatch(tournament.teams, match),
+        draft.playerDrafts,
+        maxPerTeam,
+      );
+      if (filled.overflow) {
+        const message = `Each team can have results filled for ${maxPerTeam} players.`;
+        setError(message);
+        setMatchErrors((prev) => ({ ...prev, [match.id]: message }));
+        return;
+      }
       const validationError = validateMatchDraft(tournament, match, draft, settings);
       if (validationError) {
         setError(validationError);
@@ -434,6 +487,21 @@ export function MatchEntryBoard({
     setError('');
     setSavingId(match.id);
     saveMutation.mutate({ match, draft, quick });
+  }
+
+  const selectedMatch = selectedId
+    ? filtered.find((match) => match.id === selectedId) ??
+      tournament.matches.find((match) => match.id === selectedId)
+    : undefined;
+
+  useEffect(() => {
+    if (!selectedId) return;
+    panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [selectedId]);
+
+  function openMatch(m: Match) {
+    setSelectedId(m.id);
+    if (m.status === 'COMPLETED') openDetails(m);
   }
 
   function openDetails(m: Match) {
@@ -482,7 +550,7 @@ export function MatchEntryBoard({
             key={key}
             type="button"
             onClick={() => setFilter(key)}
-            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+            className={`inline-flex min-h-10 items-center rounded-full px-3 py-1.5 text-xs font-semibold transition ${
               filter === key
                 ? 'bg-[var(--color-accent)] text-[#0a0c10]'
                 : 'border border-[var(--color-line)] text-[var(--color-muted)] hover:text-[var(--color-ink)]'
@@ -504,88 +572,21 @@ export function MatchEntryBoard({
         </p>
       )}
 
-      {sections.map((section) => {
-        const koMatches = tournament.matches.filter(
-          (x) => x.bracketSide !== 'GROUP' && x.bracketSide !== 'SWISS',
-        );
-        const totalRounds = koMatches.length
-          ? Math.max(...koMatches.map((x) => x.round))
-          : undefined;
-
-        const roundGroups = new Map<number, Match[]>();
-        for (const m of section.matches) {
-          const arr = roundGroups.get(m.round) ?? [];
-          arr.push(m);
-          roundGroups.set(m.round, arr);
-        }
-
-        return (
-          <div key={section.key} className="space-y-4">
-            <h2 className="font-display text-lg font-semibold">{section.title}</h2>
-            {[...roundGroups.entries()]
-              .sort(([a], [b]) => a - b)
-              .map(([round, matches]) => {
-                const roundLabel = resolveRoundLabel(round, settings, totalRounds);
-                return (
-                  <section key={`${section.key}-${round}`}>
-                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                      {roundLabel}
-                    </h3>
-                    <div className="space-y-3">
-                      {matches.map((m) => (
-                        <MatchEntryCard
-                          key={m.id}
-                          match={m}
-                          tournament={tournament}
-                          draft={getDraft(m)}
-                          saving={savingId === m.id}
-                          matchError={matchErrors[m.id]}
-                          quickWinMode={quickWinMode}
-                          mvpEnabled={mvpEnabled}
-                          mvpMode={settings.mvpMode ?? 'AUTO'}
-                          mvpWeights={settings.mvpWeights ?? gameProfile.mvpWeights}
-                          mvpStatFields={gameProfile.mvpStatFields}
-                          useFairPlay={settings.useFairPlayTiebreaker === true}
-                          knockoutExtraTime={settings.knockoutExtraTime === true}
-                          knockoutPenalties={settings.knockoutPenalties !== false}
-                          twoLeggedKnockout={settings.twoLeggedKnockout === true}
-                          onPatch={(patch) => {
-                            patchDraft(m.id, m, patch);
-                            setMatchErrors((prev) => {
-                              if (!prev[m.id]) return prev;
-                              const next = { ...prev };
-                              delete next[m.id];
-                              return next;
-                            });
-                            if (error) setError('');
-                          }}
-                          onQuickWin={(side) => submit(m, side)}
-                          onSave={() => submit(m)}
-                          onClear={() => clearMutation.mutate(m.id)}
-                          onOpenDetails={() => openDetails(m)}
-                          isElim={isEliminationMatch(tournament, m)}
-                          allowDraw={allowsDraw(tournament, m)}
-                          onSharePrematch={onSharePrematch}
-                          onShareResult={onShareResult}
-                          onShareCard={onShareCard}
-                          allowAttachments={
-                            (settings as { allowMatchAttachments?: boolean })
-                              ?.allowMatchAttachments === true
-                          }
-                          tournamentId={tournament.id}
-                          token={token}
-                          slug={slug}
-                          isCricket={isCricket}
-                          matchEntryMode={matchEntryMode}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
+      {sections.map((section) => (
+        <div key={section.key} className="space-y-3">
+          <h2 className="font-display text-lg font-semibold">{section.title}</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+            {section.matches.map((m) => (
+              <ResultMatchCard
+                key={m.id}
+                match={m}
+                selected={selectedId === m.id}
+                onClick={() => openMatch(m)}
+              />
+            ))}
           </div>
-        );
-      })}
+        </div>
+      ))}
 
       {!filtered.length && (
         <p className="text-sm text-[var(--color-muted)]">
@@ -594,7 +595,121 @@ export function MatchEntryBoard({
             : 'No matches in this view.'}
         </p>
       )}
+
+      {selectedMatch && (
+        <div ref={panelRef} className="rounded-xl border border-[var(--color-accent)]/40 bg-[var(--color-card)] p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">
+              {selectedMatch.homeTeam?.name ?? 'TBD'} vs {selectedMatch.awayTeam?.name ?? 'TBD'}
+            </p>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Hide result"
+              title="Hide"
+              onClick={() => setSelectedId(null)}
+            >
+              <X />
+            </Button>
+          </div>
+          <MatchEntryCard
+            match={selectedMatch}
+            tournament={tournament}
+            draft={getDraft(selectedMatch)}
+            saving={savingId === selectedMatch.id}
+            matchError={matchErrors[selectedMatch.id]}
+            quickWinMode={quickWinMode}
+            mvpEnabled={mvpEnabled}
+            mvpMode={settings.mvpMode ?? 'AUTO'}
+            mvpWeights={settings.mvpWeights ?? gameProfile.mvpWeights}
+            mvpStatFields={gameProfile.mvpStatFields}
+            useFairPlay={settings.useFairPlayTiebreaker === true}
+            knockoutExtraTime={settings.knockoutExtraTime === true}
+            knockoutPenalties={settings.knockoutPenalties !== false}
+            twoLeggedKnockout={settings.twoLeggedKnockout === true}
+            onPatch={(patch) => {
+              patchDraft(selectedMatch.id, selectedMatch, patch);
+              setMatchErrors((prev) => {
+                if (!prev[selectedMatch.id]) return prev;
+                const next = { ...prev };
+                delete next[selectedMatch.id];
+                return next;
+              });
+              if (error) setError('');
+            }}
+            onQuickWin={(side) => submit(selectedMatch, side)}
+            onSave={() => submit(selectedMatch)}
+            onClear={() => clearMutation.mutate(selectedMatch.id)}
+            onOpenDetails={() => openDetails(selectedMatch)}
+            isElim={isEliminationMatch(tournament, selectedMatch)}
+            allowDraw={allowsDraw(tournament, selectedMatch)}
+            onSharePrematch={onSharePrematch}
+            onShareResult={onShareResult}
+            onShareCard={onShareCard}
+            allowAttachments={
+              (settings as { allowMatchAttachments?: boolean })
+                ?.allowMatchAttachments === true
+            }
+            tournamentId={tournament.id}
+            token={token}
+            slug={slug}
+            isCricket={isCricket}
+            matchEntryMode={matchEntryMode}
+            maxPerTeam={maxPerTeam}
+          />
+        </div>
+      )}
     </div>
+  );
+}
+
+function ResultMatchCard({
+  match,
+  selected,
+  onClick,
+}: {
+  match: Match;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const done = match.status === 'COMPLETED';
+  const homeWon = done && !!match.winnerTeamId && match.winnerTeamId === match.homeTeamId;
+  const awayWon = done && !!match.winnerTeamId && match.winnerTeamId === match.awayTeamId;
+  const label =
+    match.bracketSide === 'GROUP'
+      ? `GROUP · R${match.round}`
+      : `${match.bracketSide.replaceAll('_', ' ')} · R${match.round}`;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-lg border p-2 text-left transition hover:border-[var(--color-accent)]/70 ${statusClasses(match.status)} ${
+        selected ? 'ring-2 ring-[var(--color-accent)]' : ''
+      }`}
+    >
+      <div className="mb-1 flex items-center justify-between gap-2 text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
+        <span className="truncate">{label}</span>
+        {done && <span>{match.isDraw ? 'Draw' : 'Final'}</span>}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className={`truncate text-xs ${homeWon ? 'font-semibold text-[var(--color-ink)]' : ''}`}>
+          {match.homeTeam?.name ?? 'TBD'}
+        </span>
+        {done && match.homeScore != null && (
+          <span className={`font-mono text-sm ${homeWon ? 'font-bold' : ''}`}>{match.homeScore}</span>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className={`truncate text-xs ${awayWon ? 'font-semibold text-[var(--color-ink)]' : ''}`}>
+          {match.awayTeam?.name ?? 'TBD'}
+        </span>
+        {done && match.awayScore != null && (
+          <span className={`font-mono text-sm ${awayWon ? 'font-bold' : ''}`}>{match.awayScore}</span>
+        )}
+      </div>
+    </button>
   );
 }
 
@@ -629,6 +744,7 @@ function MatchEntryCard({
   slug,
   isCricket,
   matchEntryMode,
+  maxPerTeam,
 }: {
   match: Match;
   tournament: Tournament;
@@ -660,6 +776,7 @@ function MatchEntryCard({
   isCricket?: boolean;
   matchEntryMode: MatchEntryMode;
   mvpStatFields?: GameProfile['mvpStatFields'];
+  maxPerTeam: number;
 }) {
   const scheduleMutation = useMutation({
     mutationFn: async (body: { scheduledAt?: string | null; station?: string | null }) =>
@@ -882,6 +999,21 @@ function MatchEntryCard({
             showEtPen={showEtPen && (matchEntryMode === 'score' || matchEntryMode === 'football')}
             knockoutExtraTime={knockoutExtraTime}
             knockoutPenalties={knockoutPenalties}
+            homeTeamId={m.homeTeamId}
+            awayTeamId={m.awayTeamId}
+            maxPerTeam={maxPerTeam}
+            players={
+              matchEntryMode === 'coc-war'
+                ? draft.attacks.map((row) => ({
+                    id: row.playerId,
+                    teamId: row.teamId,
+                    name:
+                      m.homeTeam?.players?.find((player) => player.id === row.playerId)?.name ??
+                      m.awayTeam?.players?.find((player) => player.id === row.playerId)?.name ??
+                      'Player',
+                  }))
+                : undefined
+            }
           />
           <div className="mt-3">
             <Button type="submit" disabled={saving || saveBlocked}>
@@ -1113,7 +1245,7 @@ function MatchEntryCard({
         </div>
       )}
 
-      {draft.showDetails && mvpEnabled && (
+      {draft.showDetails && mvpEnabled && matchEntryMode !== 'coc-war' && (
         <div className="mt-4 border-t border-[var(--color-line)] pt-4">
           <PlayerStatsForm
             teams={tournament.teams}
@@ -1148,6 +1280,7 @@ function MatchEntryCard({
             settingsWeights={mvpWeights}
             showDiscipline={useFairPlay === true}
             statFields={mvpStatFields}
+            maxPerTeam={maxPerTeam}
           />
           <Button
             type="button"

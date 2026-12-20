@@ -52,7 +52,7 @@ export function PricingPlans() {
           <p className="font-display text-sm font-bold uppercase tracking-widest text-[var(--color-muted)]">
             {plan.name}
           </p>
-          <p className="font-display mt-3 text-5xl font-bold">
+          <p className="font-display mt-3 text-4xl font-bold sm:text-5xl">
             {formatPlanPrice(plan.priceMonthlyCents)}
           </p>
           <p className="mt-1 text-sm text-[var(--color-muted)]">

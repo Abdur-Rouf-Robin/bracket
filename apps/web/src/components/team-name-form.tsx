@@ -10,10 +10,12 @@ export type NamedTeam = { name: string; players: string[] };
 export function TeamNameForm({
   teams,
   maxCount = 512,
+  maxPlayers = 20,
   onChange,
 }: {
   teams: NamedTeam[];
   maxCount?: number;
+  maxPlayers?: number;
   onChange: (teams: NamedTeam[]) => void;
 }) {
   const [name, setName] = useState('');
@@ -34,7 +36,7 @@ export function TeamNameForm({
       ...teams,
       {
         name: trimmed,
-        players: players.map((p) => p.trim()).filter(Boolean),
+        players: players.map((p) => p.trim()).filter(Boolean).slice(0, maxPlayers),
       },
     ]);
     setName('');
@@ -86,6 +88,7 @@ export function TeamNameForm({
           ))}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
+          {players.length < maxPlayers && (
           <Button
             type="button"
             variant="ghost"
@@ -94,6 +97,7 @@ export function TeamNameForm({
           >
             + Add player
           </Button>
+          )}
           <Button type="button" onClick={addTeam} disabled={teams.length >= maxCount}>
             Add team
           </Button>

@@ -1,109 +1,123 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Search } from 'lucide-react';
-import type { SearchFacets, SearchResultItem } from '@bracket/shared';
+import { Plus, Search } from 'lucide-react';
+import type { TournamentSearchResponse } from '@bracket/shared';
 import { SiteHeader } from '@/components/site-header';
 import { api } from '@/lib/api';
-import { CardSkeleton, TournamentCard, formatLabel } from '@/components/sharing/discovery-card';
+import { useAuth } from '@/lib/auth';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { CardSkeleton, TournamentCard } from '@/components/sharing/discovery-card';
 
-type Landing = { live: SearchResultItem[]; upcoming: SearchResultItem[]; completed: SearchResultItem[]; facets: SearchFacets };
+const PAGE_SIZE = 48;
 
-/** Discovery landing: hero search, quick filter chips and three rails. */
+/** Every public tournament, with no game-category step. */
 export default function BrowsePage() {
-  const router = useRouter();
+  return (
+    <Suspense fallback={null}>
+      <BrowseInner />
+    </Suspense>
+  );
+}
+
+function BrowseInner() {
+  const { user } = useAuth();
   const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(PAGE_SIZE),
+    sort: 'newest',
+  });
+  if (q.trim()) params.set('q', q.trim());
+
   const { data, isLoading, error } = useQuery({
-    queryKey: ['discover-landing'],
-    queryFn: () => api<Landing>('/discover/landing'),
-    staleTime: 30_000,
+    queryKey: ['tournament-search', 'all', params.toString()],
+    queryFn: () => api<TournamentSearchResponse>(`/discover/search?${params.toString()}`),
   });
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    router.push(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : '/search');
-  }
-
-  const empty = data && !data.live.length && !data.upcoming.length && !data.completed.length;
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
   return (
     <div className="min-h-screen">
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-        <section className="gaming-card relative mb-10 overflow-hidden rounded-3xl px-6 py-12 text-center md:px-12">
-          <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,var(--color-accent)_0%,transparent_60%)] opacity-20" />
-          <p className="text-xs uppercase tracking-[0.3em] text-[var(--color-muted)]">Discover</p>
-          <h1 className="font-display mt-2 text-4xl font-bold md:text-5xl">Find a tournament</h1>
-          <p className="mx-auto mt-2 max-w-xl text-[var(--color-muted)]">Follow live brackets, browse upcoming events near you, or relive recent finals.</p>
-          <form onSubmit={submit} className="mx-auto mt-6 flex max-w-xl flex-col gap-2 min-[420px]:flex-row">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search by name, game, community…"
-                className="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] py-3 pl-10 pr-3 text-sm outline-none focus:border-[var(--color-accent)]"
-              />
-            </div>
-            <button type="submit" className="w-full rounded-xl bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#041018] min-[420px]:w-auto min-[420px]:py-0">Search</button>
-          </form>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Chip href="/search?status=live" label="Live now" tone="live" />
-            <Chip href="/search?status=upcoming" label="Upcoming" />
-            <Chip href="/search?status=completed" label="Completed" />
-            {(data?.facets.games ?? []).slice(0, 6).map((g) => (
-              <Chip key={g.id} href={`/search?game=${encodeURIComponent(g.id)}`} label={`${g.name} (${g.count})`} />
-            ))}
-            {(data?.facets.formats ?? []).slice(0, 4).map((f) => (
-              <Chip key={f.format} href={`/search?format=${encodeURIComponent(f.format)}`} label={formatLabel(f.format)} />
-            ))}
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-accent)]">
+              Tournament
+            </p>
+            <h1 className="mt-1 text-3xl font-bold text-[var(--color-ink)]">All tournaments</h1>
+            <p className="mt-2 max-w-xl text-sm text-[var(--color-muted)]">
+              {data ? `${data.total} public tournaments` : 'Every public tournament.'}
+            </p>
           </div>
-        </section>
+          <Link href={user?.role === 'ADMIN' ? '/tournaments/announce' : '/#upcoming'} className="w-full sm:w-auto">
+            <Button className="w-full gap-2 sm:w-auto">
+              <Plus className="size-4" /> {user?.role === 'ADMIN' ? 'Announce a tournament' : 'Upcoming tournaments'}
+            </Button>
+          </Link>
+        </div>
 
-        {error && <p className="text-red-500">{error instanceof Error ? error.message : 'Could not load tournaments'}</p>}
-        {isLoading && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <CardSkeleton key={i} />)}</div>
-        )}
-        {empty && (
-          <p className="rounded-xl border border-dashed border-[var(--color-line)] p-10 text-center text-[var(--color-muted)]">
-            No public tournaments yet. <Link href="/tournaments/new" className="text-[var(--color-accent)] hover:underline">Create the first one</Link>.
+        <div className="relative mt-8">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--color-muted)]" />
+          <Input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search tournaments…"
+            className="pl-9"
+          />
+        </div>
+
+        {error && (
+          <p className="mt-6 text-sm text-[var(--color-danger)]">
+            {error instanceof Error ? error.message : 'Could not load tournaments'}
           </p>
         )}
-        {data && data.live.length > 0 && <Rail title="Live now" href="/search?status=live" items={data.live} live />}
-        {data && data.upcoming.length > 0 && <Rail title="Upcoming" href="/search?status=upcoming&sort=startAt" items={data.upcoming} />}
-        {data && data.completed.length > 0 && <Rail title="Recently completed" href="/search?status=completed&sort=newest" items={data.completed} />}
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {isLoading && Array.from({ length: 8 }).map((_, i) => <CardSkeleton key={i} />)}
+          {data?.items.map((t) => (
+            <TournamentCard key={t.id} t={t} />
+          ))}
+        </div>
+
+        {!isLoading && data && data.items.length === 0 && (
+          <div className="panel-card mt-6 rounded-2xl px-4 py-12 text-center sm:px-6 sm:py-14">
+            <p className="text-lg font-semibold text-[var(--color-ink)]">No tournaments found</p>
+            <p className="mt-1 text-sm text-[var(--color-muted)]">
+              {q ? 'Try a different search.' : 'Be the first to host one.'}
+            </p>
+            <Link href={user?.role === 'ADMIN' ? '/tournaments/announce' : '/#upcoming'} className="mt-4 inline-block">
+              <Button variant="secondary">{user?.role === 'ADMIN' ? 'Announce a tournament' : 'See upcoming tournaments'}</Button>
+            </Link>
+          </div>
+        )}
+
+        {data && totalPages > 1 && (
+          <div className="mt-8 flex items-center justify-center gap-3 text-sm">
+            <Button variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+              Previous
+            </Button>
+            <span className="text-[var(--color-muted)]">
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              variant="secondary"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next
+            </Button>
+          </div>
+        )}
       </main>
     </div>
-  );
-}
-
-function Chip({ href, label, tone }: { href: string; label: string; tone?: 'live' }) {
-  return (
-    <Link
-      href={href}
-      className={`choice-btn rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:border-[var(--color-accent)] ${tone === 'live' ? 'border-emerald-500/40 text-emerald-500' : 'border-[var(--color-line)]'}`}
-    >
-      {label}
-    </Link>
-  );
-}
-
-function Rail({ title, href, items, live }: { title: string; href: string; items: SearchResultItem[]; live?: boolean }) {
-  return (
-    <section className="mb-10">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-display flex items-center gap-2 text-2xl font-bold">
-          {live && <span className="relative inline-flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" /></span>}
-          {title}
-        </h2>
-        <Link href={href} className="flex items-center gap-1 text-sm text-[var(--color-accent)] hover:underline">See all <ArrowRight className="h-4 w-4" /></Link>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {items.slice(0, 8).map((t) => <TournamentCard key={t.id} t={t} />)}
-      </div>
-    </section>
   );
 }

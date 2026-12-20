@@ -34,7 +34,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { COUNTRY_OPTIONS, SKILL_LEVELS, formatMoney } from '@bracket/shared';
+import { COUNTRY_OPTIONS, SKILL_LEVELS, formatMoney, matchResultSquadLimit } from '@bracket/shared';
 import type { RegistrationFieldDef, RegistrationStatusValue } from '@bracket/shared';
 import type { TournamentSettings } from '@bracket/shared';
 import { API_URL, api } from '@/lib/api';
@@ -599,6 +599,11 @@ function RegistrationRow({
                 {formatMoney(reg.amountCents, reg.currency)}
               </span>
             )}
+            {reg.paymentReference && (
+              <span className="text-xs text-[var(--color-ink)]">
+                Ref: {reg.paymentReference}
+              </span>
+            )}
             {reg.paymentStatus === 'UNPAID' && (
               <div className="flex gap-1">
                 <button
@@ -628,9 +633,16 @@ function RegistrationRow({
               <Button
                 className="h-7 px-2 text-xs"
                 disabled={busy}
-                onClick={() => onAction(reg.id, { status: 'APPROVED' })}
+                onClick={() =>
+                  onAction(
+                    reg.id,
+                    reg.paymentStatus === 'UNPAID'
+                      ? { paymentStatus: 'PAID', status: 'APPROVED' }
+                      : { status: 'APPROVED' },
+                  )
+                }
               >
-                {reg.status === 'WAITLISTED' ? 'Promote' : 'Approve'}
+                {reg.status === 'WAITLISTED' ? 'Promote' : 'Accept as team'}
               </Button>
             )}
             {reg.status !== 'WAITLISTED' && reg.status !== 'WITHDRAWN' && (
@@ -909,7 +921,7 @@ function AddParticipantDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
-        <Dialog.Content className="gaming-card fixed left-1/2 top-1/2 z-50 w-[min(92vw,520px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl p-6 focus:outline-none">
+        <Dialog.Content className="gaming-card fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1.5rem)] w-[min(92vw,520px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl p-4 focus:outline-none sm:p-6">
           <div className="flex items-start justify-between">
             <div>
               <Dialog.Title className="font-display text-lg font-semibold">
@@ -961,6 +973,7 @@ function AddParticipantDialog({
                 </div>
               </div>
             )}
+            {players.length < matchResultSquadLimit(settings as TournamentSettings) && (
             <Button
               type="button"
               variant="ghost"
@@ -969,6 +982,7 @@ function AddParticipantDialog({
             >
               <Plus className="mr-1 size-3.5" /> Add player
             </Button>
+            )}
             <div>
               <label className="mb-1 block text-sm font-medium text-[var(--color-muted)]">Notes</label>
               <textarea

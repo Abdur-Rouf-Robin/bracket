@@ -87,7 +87,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<Para
             <ul className="mt-2 space-y-1">
               {article.sections.map((s, i) => (
                 <li key={i}>
-                  <a href={`#s-${i}`} className="text-sm text-[var(--color-accent)]">{s.heading}</a>
+                  <a href={`#s-${i}`} className="inline-flex min-h-11 items-center text-sm text-[var(--color-accent)] sm:min-h-0">{s.heading}</a>
                 </li>
               ))}
             </ul>

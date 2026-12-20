@@ -49,6 +49,7 @@ const tournamentCardSelect = {
   startAt: true,
   isPublic: true,
   logoUrl: true,
+  createdById: true,
   createdAt: true,
   completedAt: true,
   game: { select: { id: true, name: true } },

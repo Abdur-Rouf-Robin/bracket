@@ -18,6 +18,8 @@ import {
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { LiveListingButton } from '@/components/live-listing-button';
+import { useAuth } from '@/lib/auth';
 import { Badge, tournamentStatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -137,10 +139,20 @@ export function TournamentCard({
         </span>
       </Link>
 
-      <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-auto">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-end sm:self-auto">
+        <LiveListingButton kind="TOURNAMENT" targetId={t.id} />
+        <Button size="icon-sm" variant="outline" asChild>
+          <Link
+            href={`/t/${t.slug}/manage?tab=settings&sub=tournament`}
+            aria-label={`Edit ${t.name}`}
+            title="Edit"
+          >
+            <Settings2 />
+          </Link>
+        </Button>
         <Button size="sm" asChild>
           <Link href={`/t/${t.slug}/manage`}>
-            <Settings2 /> Manage
+            Manage
           </Link>
         </Button>
         <Button size="sm" variant="outline" asChild className="hidden sm:inline-flex">
@@ -211,6 +223,7 @@ export function TournamentList({
   onDelete: (id: string) => Promise<unknown> | void;
   deleting?: boolean;
 }) {
+  const { user } = useAuth();
   const [filter, setFilter] = useState<TournamentFilter>('ALL');
   const [q, setQ] = useState('');
   const [pendingDelete, setPendingDelete] = useState<Tournament | null>(null);
@@ -281,11 +294,13 @@ export function TournamentList({
           <EmptyState
             icon={Trophy}
             title="No tournaments yet"
-            description="Create your first tournament in under a minute — paste names, pick a format and you're live."
+            description="Upcoming tournaments appear on the homepage. An admin announces the event, then players register online."
             action={
               <>
                 <Button asChild>
-                  <Link href="/tournaments/new">Create a tournament</Link>
+                  <Link href={user?.role === 'ADMIN' ? '/tournaments/announce' : '/#upcoming'}>
+                    {user?.role === 'ADMIN' ? 'Announce a tournament' : 'See upcoming tournaments'}
+                  </Link>
                 </Button>
                 <Button variant="secondary" asChild>
                   <Link href="/bracket-generator">Try the quick generator</Link>

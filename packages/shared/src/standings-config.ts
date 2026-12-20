@@ -32,6 +32,7 @@ export const STANDINGS_COLUMNS = [
   'SCORE_FOR',
   'SCORE_AGAINST',
   'SCORE_DIFF',
+  'TOTAL_DESTRUCTION',
   'SETS',
   'POINTS',
   'ADJUSTMENTS',
@@ -179,6 +180,11 @@ export const STANDINGS_COLUMNS_META: Record<StandingsColumn, StandingsColumnMeta
   SCORE_FOR: { label: 'Score for', short: 'GF', description: 'Goals / points scored.' },
   SCORE_AGAINST: { label: 'Score against', short: 'GA', description: 'Goals / points conceded.' },
   SCORE_DIFF: { label: 'Score difference', short: '+/-', description: 'Scored minus conceded.' },
+  TOTAL_DESTRUCTION: {
+    label: 'Total Destruction',
+    short: 'Total Destruction',
+    description: 'Sum of destruction % the team dealt across completed matches.',
+  },
   SETS: { label: 'Sets', short: 'Sets', description: 'Sets won – lost (set-based scoring).' },
   POINTS: { label: 'Points', short: 'Pts', description: 'Tournament points.' },
   ADJUSTMENTS: {

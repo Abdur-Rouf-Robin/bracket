@@ -36,7 +36,7 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-md px-6 py-16">
+      <main className="mx-auto max-w-md px-4 py-12 sm:px-6 sm:py-16">
         <h1 className="font-display text-3xl font-bold">Create account</h1>
         {createdEmail ? (
           <div className="gaming-card mt-8 rounded-xl p-5 text-sm">

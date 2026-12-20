@@ -12,9 +12,9 @@ const UPDATED = 'September 1, 2026';
 export default function TermsPage() {
   return (
     <MarketingShell>
-      <article className="container-narrow py-16">
+      <article className="container-narrow py-10 sm:py-16">
         <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-accent)]">Legal</p>
-        <h1 className="font-display mt-2 text-4xl font-bold tracking-tight">Terms of service</h1>
+        <h1 className="font-display mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Terms of service</h1>
         <p className="mt-2 text-sm text-[var(--color-muted)]">Last updated {UPDATED}</p>
 
         <div className="prose-brand mt-10">

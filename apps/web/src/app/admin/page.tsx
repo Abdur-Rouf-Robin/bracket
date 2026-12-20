@@ -251,7 +251,7 @@ export default function AdminPage() {
     return (
       <div className="min-h-screen">
         <SiteHeader />
-        <main className="mx-auto max-w-xl px-6 py-16 text-center">
+        <main className="mx-auto max-w-xl px-4 py-12 sm:px-6 sm:py-16 text-center">
           <h1 className="font-display text-3xl font-bold">Admin only</h1>
           <p className="mt-3 text-[var(--color-muted)]">
             This CMS is limited to platform administrators.
@@ -309,7 +309,7 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm uppercase tracking-wide text-[var(--color-muted)]">
@@ -320,9 +320,14 @@ export default function AdminPage() {
               Manage users, tournaments, and games across the platform.
             </p>
           </div>
-          <Link href="/dashboard">
-            <Button variant="secondary">Your tournaments</Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/tournaments/announce">
+              <Button>Announce tournament</Button>
+            </Link>
+            <Link href="/dashboard">
+              <Button variant="secondary">Your tournaments</Button>
+            </Link>
+          </div>
         </div>
 
         <div className="mb-6 flex flex-wrap gap-2">

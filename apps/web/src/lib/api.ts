@@ -2,6 +2,17 @@ import { getViewToken, slugFromApiPath } from './view-token';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
+/** Same-origin proxy on localhost so the browser is not blocked by production CORS. */
+export function getApiBase(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return `${window.location.origin}/backend`;
+    }
+  }
+  return API_URL;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -57,7 +68,7 @@ export async function api<T>(
   }
 
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    const res = await fetch(`${getApiBase()}${path}`, {
       ...rest,
       signal: rest.signal ?? controller.signal,
       headers: {

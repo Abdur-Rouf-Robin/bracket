@@ -46,7 +46,7 @@ export function SettingsShell({
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
             Settings
@@ -58,7 +58,7 @@ export function SettingsShell({
         </div>
         <div className="grid gap-6 md:grid-cols-[220px_1fr]">
           <nav className="md:sticky md:top-24 md:self-start">
-            <ul className="flex gap-1 overflow-x-auto md:flex-col">
+            <ul className="scrollbar-none flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
               {NAV.map((item) => {
                 const active =
                   pathname === item.href ||
@@ -69,7 +69,7 @@ export function SettingsShell({
                     <Link
                       href={item.href}
                       className={cn(
-                        'flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition',
+                        'flex min-h-11 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition',
                         active
                           ? 'border-[var(--color-accent)]/50 bg-[var(--color-accent)]/10 text-[var(--color-ink)]'
                           : 'border-transparent text-[var(--color-muted)] hover:border-[var(--color-line)] hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)]',

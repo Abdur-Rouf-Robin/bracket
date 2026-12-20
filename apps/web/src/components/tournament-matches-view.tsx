@@ -348,6 +348,8 @@ function MatchListRow({
 
           />
 
+          <CocAttackLines match={m} gameName={tournament.game?.name} />
+
         </div>
 
       ) : (
@@ -414,6 +416,41 @@ function MatchListRow({
 
   );
 
+}
+
+function CocAttackLines({
+  match,
+  gameName,
+}: {
+  match: Match;
+  gameName?: string | null;
+}) {
+  const name = gameName?.toLowerCase() ?? '';
+  if (!name.includes('clash of clans') && name !== 'coc') return null;
+  const stats = match.playerStats ?? [];
+  if (stats.length === 0) return null;
+  const sides = [
+    { id: match.homeTeamId, name: match.homeTeam?.name ?? 'Home' },
+    { id: match.awayTeamId, name: match.awayTeam?.name ?? 'Away' },
+  ];
+  return (
+    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+      {sides.map((side) => {
+        const rows = stats.filter((stat) => stat.teamId === side.id);
+        if (rows.length === 0) return null;
+        return (
+          <div key={side.id ?? side.name} className="text-xs">
+            <p className="font-semibold">{side.name}</p>
+            {rows.map((stat) => (
+              <p key={stat.id} className="text-[var(--color-muted)]">
+                {stat.player?.name ?? 'Player'} · {stat.goals} stars · {stat.points}%
+              </p>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 

@@ -13,6 +13,7 @@ export type EventTournamentSummary = {
   status: string;
   startAt: string | null;
   isPublic: boolean;
+  createdById?: string;
   game: { id: string; name: string; category: string } | null;
   _count: { teams: number };
 };

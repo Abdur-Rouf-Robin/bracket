@@ -24,7 +24,7 @@ export default function PublicCricketSeriesPage() {
       <div className="min-h-screen">
         <SiteHeader />
         <SportNav />
-        <p className="px-6 py-8 text-sm text-[var(--color-muted)]">{copy.loadingSeries}</p>
+        <p className="px-4 py-6 sm:px-6 sm:py-8 text-sm text-[var(--color-muted)]">{copy.loadingSeries}</p>
       </div>
     );
   }
@@ -34,7 +34,7 @@ export default function PublicCricketSeriesPage() {
       <div className="min-h-screen">
         <SiteHeader />
         <SportNav />
-        <p className="px-6 py-8 text-sm text-[var(--color-danger)]">
+        <p className="px-4 py-6 sm:px-6 sm:py-8 text-sm text-[var(--color-danger)]">
           {error instanceof Error ? error.message : copy.seriesMissing}
         </p>
       </div>

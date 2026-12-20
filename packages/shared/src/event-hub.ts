@@ -115,6 +115,7 @@ export const listEventsQuerySchema = z.object({
     .union([z.literal('1'), z.literal('0'), z.literal('true'), z.literal('false')])
     .optional(),
   communityId: z.string().optional(),
+  game: z.string().max(80).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(60).default(24),
 });

@@ -53,6 +53,8 @@ type StatusResponse = {
   paymentStatus: 'FREE' | 'UNPAID' | 'PAID' | 'REFUNDED';
   amountCents: number;
   currency: string;
+  paymentReference?: string | null;
+  paymentInstructions?: string | null;
   email: string | null;
   team: { id: string; name: string; checkedIn: boolean; withdrawn: boolean } | null;
   createdAt: string;
@@ -128,7 +130,7 @@ function RegisterPageInner() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <Link
           href={`/t/${slug}`}
           className="text-sm text-[var(--color-accent)] hover:underline"
@@ -187,7 +189,7 @@ function RegisterPageInner() {
 function Hero({ config }: { config: RegistrationFormConfig }) {
   const t = config.tournament;
   return (
-    <section className="gaming-card mt-4 overflow-hidden rounded-2xl p-6">
+    <section className="gaming-card mt-4 overflow-hidden rounded-2xl p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-5">
         {t.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -299,6 +301,7 @@ function SignupForm({
   const [skillLevel, setSkillLevel] = useState('');
   const [custom, setCustom] = useState<Record<string, CustomFieldValue>>({});
   const [acceptWaiver, setAcceptWaiver] = useState(false);
+  const [paymentReference, setPaymentReference] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [needsVerification, setNeedsVerification] = useState(false);
@@ -341,14 +344,15 @@ function SignupForm({
             skillLevel: skillLevel || undefined,
             customFields: custom,
             acceptWaiver,
+            paymentReference: paymentReference.trim() || undefined,
           }),
         },
       );
     },
     onSuccess: (res) => {
       toast.success(
-        fee > 0 && res.checkoutUrl
-          ? 'Registration saved — complete payment to confirm your spot.'
+        fee > 0
+          ? 'Entry submitted. An admin will check your payment and accept the team.'
           : 'Registration submitted!',
       );
       onSubmitted(res.registration.id, res.checkoutUrl);
@@ -379,6 +383,7 @@ function SignupForm({
     const cf = validateCustomFields(config.registrationFields, custom);
     Object.assign(errors, cf.errors);
     if (waiver && !acceptWaiver) errors.acceptWaiver = 'Accept the waiver to continue';
+    if (fee > 0 && !paymentReference.trim()) errors.paymentReference = 'Enter the payment reference or transaction ID';
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
       setError('Please fix the highlighted fields.');
@@ -612,15 +617,30 @@ function SignupForm({
       )}
 
       {fee > 0 && (
-        <div className="flex items-center justify-between rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)]/50 p-4 text-sm">
-          <div className="flex items-center gap-2">
-            <CreditCard className="size-4 text-[var(--color-accent)]" />
-            <span className="font-medium">Entry fee</span>
-          </div>
-          <div className="text-right">
+        <div className="space-y-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)]/50 p-4 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <CreditCard className="size-4 text-[var(--color-accent)]" />
+              <span className="font-medium">Entry fee</span>
+            </div>
             <p className="font-display text-lg font-bold">{formatMoney(fee, config.currency)}</p>
-            <p className="text-xs text-[var(--color-muted)]">Paid securely via Stripe after submit</p>
           </div>
+          {config.paymentInstructions && (
+            <p className="whitespace-pre-wrap text-[var(--color-muted)]">{config.paymentInstructions}</p>
+          )}
+          <FieldRow label="Payment reference / transaction ID">
+            <Input
+              value={paymentReference}
+              onChange={(e) => setPaymentReference(e.target.value)}
+              maxLength={120}
+              placeholder="bKash TrxID, bank reference, or receipt number"
+              required
+            />
+            {fieldErrors.paymentReference && <FieldError>{fieldErrors.paymentReference}</FieldError>}
+          </FieldRow>
+          <p className="text-xs text-[var(--color-muted)]">
+            Pay the host, then submit this form. An admin will check the payment and accept your team.
+          </p>
         </div>
       )}
 
@@ -642,7 +662,7 @@ function SignupForm({
             : config.spotsLeft <= 0
               ? 'Join waitlist'
               : fee > 0
-                ? `Register & pay ${formatMoney(fee, config.currency)}`
+                ? `Submit entry · ${formatMoney(fee, config.currency)}`
                 : 'Register'}
         </Button>
         {!config.viewer.loggedIn && (
@@ -815,7 +835,7 @@ function RegistrationStatusView({
   if (unpaid) {
     icon = <CreditCard className="size-10 text-amber-300" />;
     headline = 'Payment pending';
-    sub = `Pay ${formatMoney(s.amountCents, s.currency)} by card if checkout is available, or pay the host at the event. They mark the fee paid in Registrations.`;
+    sub = `Pay ${formatMoney(s.amountCents, s.currency)} using the host instructions. An admin will check the payment and accept your team.`;
   } else if (s.status === 'APPROVED') {
     icon = <CheckCircle2 className="size-10 text-[var(--color-ok)]" />;
     headline = "You're in!";

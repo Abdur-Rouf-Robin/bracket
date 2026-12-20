@@ -24,16 +24,16 @@ export default function CircuitsPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="container-page flex-1 py-12">
+      <main className="container-page flex-1 py-8 sm:py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-accent)]">Circuits</p>
-            <h1 className="font-display mt-2 text-4xl font-bold">A season of tournaments</h1>
+            <h1 className="font-display mt-2 text-3xl font-bold sm:text-4xl">A season of tournaments</h1>
             <p className="mt-3 max-w-2xl text-[var(--color-muted)]">
               Add the events you already run. Finish positions become season points, 25 for first down to 1.
             </p>
           </div>
-          <Button asChild>
+          <Button className="w-full sm:w-auto" asChild>
             <Link href="/circuits/new">New circuit</Link>
           </Button>
         </div>

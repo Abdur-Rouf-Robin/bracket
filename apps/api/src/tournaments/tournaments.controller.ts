@@ -34,6 +34,7 @@ import type {
   UpdateTournamentInput,
 } from '@bracket/shared';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AdminGuard } from '../auth/admin.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -53,7 +54,7 @@ export class TournamentsController {
   ) {}
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
   @Post('tournaments')
   create(
     @CurrentUser() user: { id: string },
@@ -122,6 +123,16 @@ export class TournamentsController {
     @CurrentUser() user: { id: string },
   ) {
     return this.tournaments.resetBracket(id, user.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('tournaments/:id/reset-scores')
+  resetScores(
+    @Param('id') id: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.tournaments.resetScores(id, user.id);
   }
 
   @ApiBearerAuth()
@@ -258,7 +269,7 @@ export class TournamentsController {
   // --- Lifecycle tools (sharing workstream) ---------------------------------
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
   @Post('tournaments/:id/clone')
   clone(
     @Param('id') id: string,

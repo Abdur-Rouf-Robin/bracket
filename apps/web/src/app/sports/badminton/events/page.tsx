@@ -4,8 +4,9 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { ScoreboardEventActions } from '@/components/scoreboard-event-actions';
 import { SiteHeader } from '@/components/site-header';
 import { SportNav } from '@/components/sport-nav';
 import { Button } from '@/components/ui/button';
@@ -75,16 +76,16 @@ export default function BadmintonEventsPage() {
       <SiteHeader />
       <SportNav />
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <h1 className="font-display mr-auto text-2xl font-bold">{copy.badmintonEvents}</h1>
-          <form onSubmit={submit} className="flex items-center gap-2">
+          <form onSubmit={submit} className="flex w-full items-center gap-2 sm:w-auto">
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder={copy.eventName}
               maxLength={60}
               aria-label={copy.eventName}
-              className="h-9 w-44 sm:w-56"
+              className="h-11 min-w-0 flex-1 sm:h-10 sm:w-56 sm:flex-none"
             />
             <Button type="submit" size="icon" aria-label={copy.addEvent} disabled={create.isPending || !name.trim()}>
               <Plus />
@@ -104,7 +105,7 @@ export default function BadmintonEventsPage() {
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {data.map((event) => (
-              <li key={event.id} className="card card-hover flex items-center gap-2 p-3">
+              <li key={event.id} className="card card-hover flex flex-wrap items-center gap-2 p-3">
                 <Link href={`/sports/badminton/events/${event.id}`} className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{event.name}</p>
                   <p className="truncate text-xs text-[var(--color-muted)]">
@@ -117,19 +118,16 @@ export default function BadmintonEventsPage() {
                         }`}
                   </p>
                 </Link>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-[var(--color-danger)]"
-                  aria-label={`Delete ${event.name}`}
-                  disabled={remove.isPending}
-                  onClick={() => {
+                <ScoreboardEventActions
+                  kind="BADMINTON"
+                  id={event.id}
+                  name={event.name}
+                  href={`/sports/badminton/events/${event.id}`}
+                  deleting={remove.isPending}
+                  onDelete={() => {
                     if (window.confirm(removeEventAsk(copy, event.name))) remove.mutate(event.id);
                   }}
-                >
-                  <Trash2 />
-                </Button>
+                />
               </li>
             ))}
           </ul>

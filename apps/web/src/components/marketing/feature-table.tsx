@@ -22,9 +22,9 @@ export function FeatureTable({
   sections?: typeof FEATURE_SECTIONS;
 }) {
   return (
-    <div className="card overflow-hidden">
-      <table className="w-full text-sm">
-        <thead className="sticky top-16 z-10 bg-[var(--color-card)]">
+    <div className="card overflow-x-auto">
+      <table className="w-full min-w-[20rem] text-sm">
+        <thead className="sticky top-[calc(var(--header-h)+env(safe-area-inset-top,0px))] z-10 bg-[var(--color-card)]">
           <tr className="border-b border-[var(--color-line)]">
             <th
               scope="col"

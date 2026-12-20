@@ -98,7 +98,7 @@ export function QuickStart({ className }: { className?: string }) {
         className="min-h-32 resize-y font-mono text-xs"
         spellCheck={false}
       />
-      <div className="mt-2 flex items-center justify-between text-xs text-[var(--color-muted)]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
         <span className="inline-flex items-center gap-1">
           <Users className="size-3.5" aria-hidden />
           {count} participant{count === 1 ? '' : 's'}
@@ -123,7 +123,7 @@ export function QuickStart({ className }: { className?: string }) {
             menuPlacement="top"
           />
         </div>
-        <Button type="submit" size="lg" disabled={count < 2} className="gaming-glow">
+        <Button type="submit" size="lg" disabled={count < 2} className="gaming-glow w-full sm:w-auto">
           Generate <ArrowRight />
         </Button>
       </div>

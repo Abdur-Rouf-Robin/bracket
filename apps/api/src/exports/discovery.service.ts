@@ -21,6 +21,7 @@ const CARD_SELECT = {
   backgroundImageUrl: true,
   venueName: true,
   venueType: true,
+  createdById: true,
   settings: true,
   createdAt: true,
   game: { select: { id: true, name: true, category: true, slug: true } },
@@ -50,7 +51,30 @@ export class DiscoveryService {
       venueName: r.venueName,
       venueType: r.venueType,
       isLive: r.status === 'ACTIVE',
+      createdById: r.createdById,
+      ...this.signupMeta(r),
     };
+  }
+
+  private signupMeta(r: CardRow): {
+    registrationOpen: boolean;
+    entryFeeCents: number;
+    currency: string;
+  } {
+    try {
+      const settings = tournamentSettingsSchema.parse(r.settings ?? {});
+      return {
+        registrationOpen:
+          settings.registrationMode === 'OPEN_SIGNUP' &&
+          settings.signupPagePublic !== false &&
+          r.status !== 'COMPLETED' &&
+          r._count.matches === 0,
+        entryFeeCents: settings.entryFeeCents,
+        currency: settings.currency,
+      };
+    } catch {
+      return { registrationOpen: false, entryFeeCents: 0, currency: 'USD' };
+    }
   }
 
   private browsable(r: { settings: unknown }): boolean {
@@ -66,7 +90,11 @@ export class DiscoveryService {
       case 'upcoming':
         return {
           status: { in: [TournamentStatus.DRAFT, TournamentStatus.ACTIVE] },
-          startAt: { gt: now },
+          OR: [
+            { startAt: { gt: now } },
+            { status: TournamentStatus.DRAFT },
+            { matches: { none: {} } },
+          ],
         };
       case 'live':
         return { status: TournamentStatus.ACTIVE };
@@ -166,7 +194,12 @@ export class DiscoveryService {
       if (r.format) formats.set(r.format, (formats.get(r.format) ?? 0) + 1);
       if (r.status === 'COMPLETED') statuses.completed++;
       else if (r.status === 'ACTIVE') statuses.live++;
-      if (r.status !== 'COMPLETED' && r.startAt && r.startAt > now) statuses.upcoming++;
+      if (
+        r.status !== 'COMPLETED' &&
+        ((r.startAt && r.startAt > now) || r.status === 'DRAFT' || r._count.matches === 0)
+      ) {
+        statuses.upcoming++;
+      }
     }
     return {
       games: [...games.values()].sort((a, b) => b.count - a.count).slice(0, 30),
@@ -188,7 +221,8 @@ export class DiscoveryService {
         isPublic: true,
         OR: [
           { status: TournamentStatus.ACTIVE },
-          { status: TournamentStatus.DRAFT, startAt: { gt: now } },
+          { status: TournamentStatus.DRAFT },
+          { startAt: { gt: now } },
         ],
       },
       orderBy: [{ teams: { _count: 'desc' } }, { startAt: 'asc' }],
@@ -215,7 +249,11 @@ export class DiscoveryService {
         where: {
           isPublic: true,
           status: { in: [TournamentStatus.DRAFT, TournamentStatus.ACTIVE] },
-          startAt: { gt: now },
+          OR: [
+            { startAt: { gt: now } },
+            { status: TournamentStatus.DRAFT },
+            { matches: { none: {} } },
+          ],
         },
         orderBy: [{ startAt: 'asc' }],
         select: CARD_SELECT,

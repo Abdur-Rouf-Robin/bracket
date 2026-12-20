@@ -17,6 +17,8 @@ import {
 import { COMMUNITY_SOCIAL_LABELS, communityRoleAtLeast } from '@bracket/shared';
 import { Button } from '@/components/ui/button';
 import type { Community, CommunityRole } from '@/lib/types-platform';
+import { adminCreateHref, isPlatformAdmin } from '@/lib/announce';
+import { useAuth } from '@/lib/auth';
 import { countryName } from './community-card';
 import { FollowButton } from './follow-button';
 import { RoleBadge } from './role-badge';
@@ -56,8 +58,9 @@ export function CommunityHeader({
   const location = [community.location, countryName(community.countryCode)]
     .filter(Boolean)
     .join(', ');
+  const { user } = useAuth();
   const canManage = communityRoleAtLeast(viewerRole, 'COLLABORATOR');
-  const canCreate = communityRoleAtLeast(viewerRole, 'AFFILIATE');
+  const canCreate = isPlatformAdmin(user?.role) && communityRoleAtLeast(viewerRole, 'AFFILIATE');
 
   return (
     <header className="gaming-card overflow-hidden rounded-2xl">
@@ -73,15 +76,15 @@ export function CommunityHeader({
       </div>
       <div className="relative px-5 pb-5 sm:px-8">
         <div className="-mt-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex items-end gap-4">
-            <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-[var(--color-card)] bg-[var(--color-surface)] font-display text-2xl font-bold shadow-lg">
+          <div className="flex min-w-0 items-end gap-4">
+            <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-[var(--color-card)] bg-[var(--color-surface)] font-display text-2xl font-bold shadow-lg sm:size-24">
               {community.logoUrl ? (
                 <img src={community.logoUrl} alt="" className="size-full object-cover" />
               ) : (
                 initialsOf(community.name)
               )}
             </div>
-            <div className="pb-1">
+            <div className="min-w-0 pb-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-2xl font-bold sm:text-3xl">{community.name}</h1>
                 {!community.isPublic && (
@@ -111,7 +114,7 @@ export function CommunityHeader({
               followers={followers}
             />
             {canCreate && (
-              <Link href={`/tournaments/new?community=${community.id}`}>
+              <Link href={adminCreateHref({ community: community.id })}>
                 <Button variant="secondary" className="gap-1.5">
                   <Plus className="size-4" /> Create tournament
                 </Button>

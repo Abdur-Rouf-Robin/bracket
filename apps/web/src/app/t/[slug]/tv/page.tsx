@@ -154,15 +154,15 @@ function TvInner() {
       {error && <p className="p-8 text-xl text-red-400">{error instanceof Error ? error.message : 'Not found'}</p>}
       {data && (
         <TournamentPasswordGate tournament={data}>
-          <header className="relative flex items-center justify-between gap-6 px-8 py-5">
+          <header className="relative flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-8 sm:py-5">
             {data.backgroundImageUrl && (
               <div aria-hidden className="absolute inset-0 -z-10 bg-cover bg-center opacity-20" style={{ backgroundImage: `url(${data.backgroundImageUrl})` }} />
             )}
             <div className="flex min-w-0 items-center gap-4">
               {data.logoUrl && <img src={data.logoUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />}
               <div className="min-w-0">
-                <h1 className="font-display truncate text-3xl font-bold leading-tight md:text-4xl">{data.name}</h1>
-                <p className="flex items-center gap-2 text-sm text-white/60">
+                <h1 className="font-display truncate text-xl font-bold leading-tight sm:text-3xl md:text-4xl">{data.name}</h1>
+                <p className="flex flex-wrap items-center gap-2 text-sm text-white/60">
                   {data.status === 'ACTIVE' && (
                     <span className="flex items-center gap-1.5 text-emerald-400">
                       <span className="relative inline-flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" /></span>
@@ -175,9 +175,9 @@ function TvInner() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 text-right">
+            <div className="flex items-center justify-between gap-3 sm:justify-end sm:text-right">
               <div>
-                <p className="font-display text-2xl font-semibold">{slide?.title}</p>
+                <p className="font-display text-lg font-semibold sm:text-2xl">{slide?.title}</p>
                 <p className="text-xs text-white/50">{slides.length > 1 ? `${index + 1} / ${slides.length}` : ''}</p>
               </div>
               <div className="no-print flex gap-1 opacity-40 transition hover:opacity-100">
@@ -194,12 +194,12 @@ function TvInner() {
             <div className="h-full bg-[var(--color-accent)] transition-[width] duration-100 ease-linear" style={{ width: `${Math.min(100, progress * 100)}%` }} />
           </div>
 
-          <main className="flex-1 overflow-hidden px-8 py-6">
+          <main className="flex-1 overflow-x-auto overflow-y-hidden px-4 py-4 sm:px-8 sm:py-6">
             {slide && <SlideContent slide={slide} tournament={data} stationQueue={stationQueue.data ?? []} />}
           </main>
 
-          <footer className="flex items-center justify-between px-8 py-3 text-xs text-white/40">
-            <span>← → to switch · space to pause · F for fullscreen</span>
+          <footer className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-white/40 sm:px-8">
+            <span className="hidden sm:inline">← → to switch · space to pause · F for fullscreen</span>
             <span className="flex items-center gap-4">
               {data.teams.length > 0 && <span>/t/{data.slug}</span>}
               {!hideBranding && <Link href="/" className="hover:text-white">Powered by Bracket</Link>}
@@ -237,7 +237,8 @@ function StandingsSlide({ tournament, groupId }: { tournament: Tournament; group
     .slice(0, 16);
   const showSets = rows.some((r) => (r.setsWon ?? 0) > 0);
   return (
-    <table className="w-full text-left text-2xl">
+    <div className="overflow-x-auto">
+    <table className="w-full text-left text-sm sm:text-2xl">
       <thead className="text-sm uppercase tracking-wider text-white/50">
         <tr>
           <th className="pb-2 pr-4">#</th>
@@ -270,6 +271,7 @@ function StandingsSlide({ tournament, groupId }: { tournament: Tournament; group
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

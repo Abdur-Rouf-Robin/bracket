@@ -35,6 +35,7 @@ function SearchInner() {
   const page = Math.max(1, Number(sp.get('page')) || 1);
 
   const [qInput, setQInput] = useState(q);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => setQInput(q), [q]);
 
   function setParams(patch: Record<string, string | null>, resetPage = true) {
@@ -85,7 +86,7 @@ function SearchInner() {
         >
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" />
-            <input value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Search tournaments…" className="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] py-3 pl-10 pr-3 text-sm outline-none focus:border-[var(--color-accent)]" />
+            <input value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Search tournaments…" className="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] py-3 pl-10 pr-3 text-base outline-none focus:border-[var(--color-accent)] sm:text-sm" />
           </div>
           <select className="field-select sm:w-44" value={sort} onChange={(e) => setParams({ sort: e.target.value })}>
             {SEARCH_SORTS.map((s) => <option key={s} value={s}>{SORT_LABELS[s]}</option>)}
@@ -93,8 +94,20 @@ function SearchInner() {
           <button type="submit" className="rounded-xl bg-[var(--color-accent)] px-5 py-3 text-sm font-semibold text-[#041018] sm:py-0">Search</button>
         </form>
 
+        <div className="mb-4 lg:hidden">
+          <button
+            type="button"
+            className="inline-flex min-h-11 w-full items-center justify-between rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-4 text-sm font-semibold"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            Filters
+            <span className="text-xs font-medium text-[var(--color-muted)]">{filtersOpen ? 'Hide' : 'Show'}</span>
+          </button>
+        </div>
+
         <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-          <aside className="space-y-6 text-sm">
+          <aside className={`space-y-6 text-sm ${filtersOpen ? 'block' : 'hidden'} lg:block`}>
             <FacetGroup title="Status">
               {SEARCH_STATUSES.map((s) => (
                 <FacetRow key={s} label={s} count={data?.facets.statuses.find((x) => x.status === s)?.count} active={status === s} onClick={() => setParams({ status: status === s ? null : s })} />

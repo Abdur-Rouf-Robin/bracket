@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { API_URL } from '@/lib/api';
+import { getApiBase } from '@/lib/api';
 
 export async function uploadImage(
   file: File,
@@ -11,7 +11,7 @@ export async function uploadImage(
 ): Promise<string> {
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch(`${API_URL}/uploads`, {
+  const res = await fetch(`${getApiBase()}/uploads`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: form,

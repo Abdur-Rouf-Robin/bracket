@@ -21,7 +21,7 @@ import type {
   MatchResultInput,
   MatchScheduleInput,
 } from '@bracket/shared';
-import { PLANS, gameRuleForGameName, tournamentSettingsSchema, rollupTeamFairPlayFromStats } from '@bracket/shared';
+import { PLANS, gameRuleForGameName, matchResultSquadLimit, tournamentSettingsSchema, rollupTeamFairPlayFromStats } from '@bracket/shared';
 import { AccessService } from '../common/access.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -88,6 +88,18 @@ export class MatchesService {
     const settings = tournamentSettingsSchema.parse(
       match.tournament.settings ?? {},
     );
+    const squadLimit = matchResultSquadLimit(settings);
+    const resultsByTeam = new Map<string, number>();
+    for (const stat of input.playerStats ?? []) {
+      resultsByTeam.set(stat.teamId, (resultsByTeam.get(stat.teamId) ?? 0) + 1);
+    }
+    for (const count of resultsByTeam.values()) {
+      if (count > squadLimit) {
+        throw new BadRequestException(
+          `Each team can include at most ${squadLimit} player result${squadLimit === 1 ? '' : 's'} in a match`,
+        );
+      }
+    }
 
     if (input.winnersOnly && !settings.quickAdvanceWinnersOnly) {
       throw new BadRequestException(

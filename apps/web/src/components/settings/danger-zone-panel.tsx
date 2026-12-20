@@ -7,6 +7,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, Copy, Link2, RotateCcw, Trash2, Users } from 'lucide-react';
 import { api } from '@/lib/api';
+import { isPlatformAdmin } from '@/lib/announce';
+import { useAuth } from '@/lib/auth';
 import type { Tournament } from '@/lib/types';
 import type { Community, PlatformEvent, Ranking } from '@/lib/types-platform';
 import { Button } from '@/components/ui/button';
@@ -29,6 +31,7 @@ export function DangerZonePanel({
   mode: 'public' | 'manage';
   sub: string;
 }) {
+  const { user } = useAuth();
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
@@ -36,7 +39,9 @@ export function DangerZonePanel({
         <ChangeUrlSection tournament={tournament} token={token} />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <CloneSection tournament={tournament} token={token} />
+        {isPlatformAdmin(user?.role) && (
+          <CloneSection tournament={tournament} token={token} />
+        )}
         <CopyParticipantsSection tournament={tournament} token={token} />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">

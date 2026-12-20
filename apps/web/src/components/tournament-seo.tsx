@@ -9,7 +9,7 @@ import type { Tournament } from '@/lib/types';
 /** Applies noindex when tournament excludes search engines. */
 export function TournamentSeo({ slug }: { slug: string }) {
   const { data } = useQuery({
-    queryKey: ['tournament', slug],
+    queryKey: ['tournament-seo', slug],
     queryFn: () => api<Tournament>(`/t/${slug}`),
   });
 

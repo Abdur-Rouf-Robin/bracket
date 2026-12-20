@@ -43,14 +43,31 @@ function NewEventPageInner() {
         method: 'POST',
         token,
         body: JSON.stringify({
-          ...values,
+          name: values.name,
+          slug: values.slug,
+          description: values.description,
+          startAt: values.startAt,
+          endAt: values.endAt,
+          timezone: values.timezone,
+          venueType: values.venueType,
+          venueName: values.venueName,
+          venueAddress: values.venueAddress,
+          venueUrl: values.venueUrl,
+          streamUrl: values.streamUrl,
+          logoUrl: values.logoUrl,
+          bannerUrl: values.bannerUrl,
+          isPublic: values.isPublic,
           communityId: values.communityId || communityId || null,
         }),
       }),
-    onSuccess: (event) => {
+    onSuccess: (event, values) => {
       toast.success('Event created');
       void qc.invalidateQueries({ queryKey: ['events-mine'] });
-      router.push(`/e/${event.slug}/manage`);
+      router.push(
+        values.gameId
+          ? `/e/${event.slug}/manage?tab=tournaments&game=${encodeURIComponent(values.gameId)}`
+          : `/e/${event.slug}/manage`,
+      );
     },
     onError: (err: Error) => setError(err.message),
   });
@@ -67,7 +84,7 @@ function NewEventPageInner() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
         <Link href="/events" className="text-sm text-[var(--color-muted)] hover:underline">
           ← All events
         </Link>
@@ -77,7 +94,7 @@ function NewEventPageInner() {
           You can add brackets after this page.
         </p>
 
-        <div className="gaming-card mt-8 rounded-3xl p-6 sm:p-8">
+        <div className="gaming-card mt-8 rounded-3xl p-4 sm:p-8">
           <EventForm
             initial={communityId ? { communityId } : undefined}
             submitLabel="Create event"

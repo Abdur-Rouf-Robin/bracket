@@ -54,7 +54,7 @@ function unwrapList<T>(res: unknown): T[] {
 }
 
 const QUICK_ACTIONS = [
-  { href: '/tournaments/new', label: 'New tournament', icon: Trophy, primary: true },
+  { href: '/tournaments/announce', label: 'Announce tournament', icon: Trophy, primary: true },
   { href: '/communities/new', label: 'New community', icon: Users2 },
   { href: '/events/new', label: 'New event', icon: CalendarPlus },
   { href: '/bracket-generator', label: 'Quick bracket', icon: Wand2 },
@@ -190,7 +190,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {QUICK_ACTIONS.map((a) => (
+            {QUICK_ACTIONS.filter((a) => a.href !== '/tournaments/announce' || user.role === 'ADMIN').map((a) => (
               <Button key={a.href} variant={a.primary ? 'primary' : 'outline'} size="sm" asChild>
                 <Link href={a.href}>
                   <a.icon /> {a.label}
@@ -200,7 +200,7 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <section aria-label="Overview" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <section aria-label="Overview" className="grid grid-cols-2 gap-3 lg:grid-cols-6">
           <StatCard label="Tournaments" value={stats.total} icon={Trophy} loading={isLoading} />
           <StatCard label="Live" value={stats.live} icon={Radio} tone={stats.live ? 'ok' : 'default'} loading={isLoading} />
           <StatCard label="Upcoming" value={stats.upcoming} icon={Clock} tone="accent" loading={isLoading} hint="Drafts & registration" />
@@ -233,15 +233,15 @@ export default function DashboardPage() {
                 <p className="text-sm font-semibold">Open a public tournament</p>
                 <p className="text-xs text-[var(--color-muted)]">Paste a link or slug to jump straight to it.</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <Input
                   value={slugLookup}
                   onChange={(e) => setSlugLookup(e.target.value)}
                   placeholder="bracket.app/t/summer-cup"
                   aria-label="Tournament link or slug"
-                  className="h-9 sm:w-64"
+                  className="h-11 w-full sm:h-9 sm:w-64"
                 />
-                <Button type="submit" variant="secondary" size="sm">
+                <Button type="submit" variant="secondary" className="w-full sm:w-auto">
                   Open <ArrowRight />
                 </Button>
               </div>

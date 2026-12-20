@@ -24,7 +24,45 @@ export type GameMatchDraft = {
   awayMapsWon: string;
   /** Per-set game scores when the tournament uses set-based scoring. */
   sets: SetDraft[];
+  /** Clash of Clans — one attack per roster player. */
+  attacks: CocAttackDraft[];
 };
+
+export type CocAttackDraft = {
+  playerId: string;
+  teamId: string;
+  stars: string;
+  destruction: string;
+};
+
+export function cocPlayerStats(attacks: CocAttackDraft[]) {
+  return attacks
+    .filter((row) => row.stars !== '' || row.destruction !== '')
+    .map((row) => ({
+      playerId: row.playerId,
+      teamId: row.teamId,
+      goals: row.stars === '' ? 0 : Number(row.stars),
+      points: row.destruction === '' ? 0 : Number(row.destruction),
+      assists: 0,
+      kills: 0,
+      deaths: 0,
+      yellowCards: 0,
+      redCards: 0,
+      rating: null as number | null,
+    }));
+}
+
+export function cocSideTotals(attacks: CocAttackDraft[], teamId: string) {
+  const rows = attacks.filter((row) => row.teamId === teamId);
+  const stars = rows.reduce((sum, row) => sum + (row.stars === '' ? 0 : Number(row.stars) || 0), 0);
+  const percents = rows
+    .map((row) => (row.destruction === '' ? null : Number(row.destruction)))
+    .filter((value): value is number => value != null && !Number.isNaN(value));
+  const destruction = percents.length
+    ? Math.round((percents.reduce((sum, value) => sum + value, 0) / percents.length) * 100) / 100
+    : null;
+  return { stars, destruction };
+}
 
 export function emptyGameMatchDraft(): GameMatchDraft {
   return {
@@ -43,6 +81,7 @@ export function emptyGameMatchDraft(): GameMatchDraft {
     homeMapsWon: '',
     awayMapsWon: '',
     sets: [],
+    attacks: [],
   };
 }
 
@@ -71,6 +110,11 @@ type Props = {
   setBasedScoring?: boolean;
   /** settings.setsBestOf (3, 5, …) — caps the number of set rows. */
   setsBestOf?: number | null;
+  homeTeamId?: string | null;
+  awayTeamId?: string | null;
+  players?: { id: string; name: string; teamId: string }[];
+  /** How many players on each team can have a result in this match. */
+  maxPerTeam?: number;
 };
 
 export function GameMatchEntryFields({
@@ -84,6 +128,10 @@ export function GameMatchEntryFields({
   knockoutPenalties,
   setBasedScoring,
   setsBestOf,
+  homeTeamId,
+  awayTeamId,
+  players,
+  maxPerTeam,
 }: Props) {
   if (mode === 'cricket') {
     return (
@@ -106,40 +154,202 @@ export function GameMatchEntryFields({
   }
 
   if (mode === 'coc-war') {
+    const roster = players ?? [];
+    if (roster.length > 0 && homeTeamId && awayTeamId) {
+      const attacksFor = (player: { id: string; teamId: string }) =>
+        draft.attacks.find((row) => row.playerId === player.id) ?? {
+          playerId: player.id,
+          teamId: player.teamId,
+          stars: '',
+          destruction: '',
+        };
+      const write = (playerId: string, patch: Partial<CocAttackDraft>) => {
+        const attacks = roster.map((player) => {
+          const current = attacksFor(player);
+          return player.id === playerId ? { ...current, ...patch } : current;
+        });
+        const home = cocSideTotals(attacks, homeTeamId);
+        const away = cocSideTotals(attacks, awayTeamId);
+        const homeHasPlayers = roster.some((player) => player.teamId === homeTeamId);
+        const awayHasPlayers = roster.some((player) => player.teamId === awayTeamId);
+        onChange({
+          attacks,
+          ...(homeHasPlayers
+            ? {
+                homeScore: String(home.stars),
+                homePercent: home.destruction == null ? '' : String(home.destruction),
+              }
+            : {}),
+          ...(awayHasPlayers
+            ? {
+                awayScore: String(away.stars),
+                awayPercent: away.destruction == null ? '' : String(away.destruction),
+              }
+            : {}),
+        });
+      };
+      const side = (teamId: string, teamName: string) => {
+        const sidePlayers = roster.filter((player) => player.teamId === teamId);
+        if (sidePlayers.length === 0) {
+          const score = teamId === homeTeamId ? draft.homeScore : draft.awayScore;
+          const percent = teamId === homeTeamId ? draft.homePercent : draft.awayPercent;
+          return (
+            <div key={teamId} className="space-y-2">
+              <p className="text-xs font-semibold">{teamName}</p>
+              <p className="text-[11px] text-[var(--color-muted)]">No players on this roster. Enter the clan total.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <ScoreField
+                  label="Stars"
+                  value={score}
+                  onChange={(value) =>
+                    onChange(teamId === homeTeamId ? { homeScore: value } : { awayScore: value })
+                  }
+                />
+                <ScoreField
+                  label="Destruction %"
+                  value={percent}
+                  max={100}
+                  step="0.01"
+                  onChange={(value) =>
+                    onChange(teamId === homeTeamId ? { homePercent: value } : { awayPercent: value })
+                  }
+                />
+              </div>
+            </div>
+          );
+        }
+        const sideAttacks = sidePlayers.map((player) => attacksFor(player));
+        const totals = cocSideTotals(sideAttacks, teamId);
+        const filled = sideAttacks.filter(
+          (row) => row.stars !== '' || row.destruction !== '',
+        ).length;
+        return (
+          <div key={teamId} className="space-y-1">
+            <p className="text-xs font-semibold">
+              {teamName}
+              {maxPerTeam != null
+                ? ` · fill ${Math.min(filled, maxPerTeam)} of ${maxPerTeam}`
+                : ''}
+            </p>
+            <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] items-center gap-2">
+              <span />
+              <span className="text-center text-[11px] font-semibold">Stars</span>
+              <span className="text-center text-[11px] font-semibold">%</span>
+              {sidePlayers.map((player) => {
+                const row = attacksFor(player);
+                const filledThis = row.stars !== '' || row.destruction !== '';
+                const locked =
+                  maxPerTeam != null && !filledThis && filled >= maxPerTeam;
+                return (
+                  <div key={player.id} className="contents">
+                    <span className="truncate text-xs" title={player.name}>{player.name}</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={3}
+                      step={1}
+                      inputMode="numeric"
+                      className="text-center font-bold"
+                      value={row.stars}
+                      placeholder="0"
+                      disabled={locked}
+                      aria-label={`${player.name} stars`}
+                      onChange={(e) => write(player.id, { stars: e.target.value })}
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      inputMode="decimal"
+                      className="text-center font-bold"
+                      value={row.destruction}
+                      placeholder="0"
+                      disabled={locked}
+                      aria-label={`${player.name} destruction percent`}
+                      onChange={(e) => write(player.id, { destruction: e.target.value })}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-[var(--color-muted)]">
+              Total {totals.stars} stars
+              {totals.destruction != null ? ` · ${totals.destruction}% destruction` : ''}
+            </p>
+          </div>
+        );
+      };
+      return (
+        <div className="space-y-4">
+          {side(homeTeamId, homeName)}
+          {side(awayTeamId, awayName)}
+          <p className="text-xs text-[var(--color-muted)]">
+            Each player is one attack: 0–3 stars and destruction %. The clan score is the sum of stars. Destruction % is the average.
+            {maxPerTeam != null
+              ? ` Every player is listed. Fill results for ${maxPerTeam} of them on each team.`
+              : ''}
+          </p>
+        </div>
+      );
+    }
     return (
-      <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ScoreField label={`${homeName} — stars (0–3)`} value={draft.homeScore} onChange={(v) => onChange({ homeScore: v })} max={3} />
-          <ScoreField label={`${awayName} — stars (0–3)`} value={draft.awayScore} onChange={(v) => onChange({ awayScore: v })} max={3} />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ScoreField label={`${homeName} — destruction %`} value={draft.homePercent} onChange={(v) => onChange({ homePercent: v })} max={100} />
-          <ScoreField label={`${awayName} — destruction %`} value={draft.awayPercent} onChange={(v) => onChange({ awayPercent: v })} max={100} />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label className="text-xs">Attack window start</Label>
-            <Input
-              type="datetime-local"
-              className="mt-1"
-              value={draft.attackStartAt}
-              onChange={(e) => onChange({ attackStartAt: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label className="text-xs">War duration (hours)</Label>
-            <Input
-              type="number"
-              min={1}
-              max={48}
-              className="mt-1"
-              value={draft.warHours}
-              onChange={(e) => onChange({ warHours: e.target.value })}
-            />
-          </div>
+      <div className="space-y-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_6.5rem] items-center gap-2">
+          <span />
+          <span className="text-center text-[11px] font-semibold">Stars</span>
+          <span className="text-center text-[11px] font-semibold">Destruction %</span>
+          <span className="truncate text-xs font-semibold" title={homeName}>{homeName}</span>
+          <Input
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            className="text-center font-bold"
+            value={draft.homeScore}
+            placeholder="0"
+            aria-label={`${homeName} stars`}
+            onChange={(e) => onChange({ homeScore: e.target.value })}
+          />
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step="0.01"
+            inputMode="decimal"
+            className="text-center font-bold"
+            value={draft.homePercent}
+            placeholder="0"
+            aria-label={`${homeName} destruction percent`}
+            onChange={(e) => onChange({ homePercent: e.target.value })}
+          />
+          <span className="truncate text-xs font-semibold" title={awayName}>{awayName}</span>
+          <Input
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            className="text-center font-bold"
+            value={draft.awayScore}
+            placeholder="0"
+            aria-label={`${awayName} stars`}
+            onChange={(e) => onChange({ awayScore: e.target.value })}
+          />
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step="0.01"
+            inputMode="decimal"
+            className="text-center font-bold"
+            value={draft.awayPercent}
+            placeholder="0"
+            aria-label={`${awayName} destruction percent`}
+            onChange={(e) => onChange({ awayPercent: e.target.value })}
+          />
         </div>
         <p className="text-xs text-[var(--color-muted)]">
-          Winner: most stars, then higher destruction %. Ties can be broken manually.
+          The score is total stars. If the stars are equal, the higher destruction % wins. If both match, the match is a draw.
         </p>
       </div>
     );
@@ -215,14 +425,7 @@ export function buildMatchMetaFromDraft(
   mode: MatchEntryMode,
   draft: GameMatchDraft,
 ): MatchMeta | null {
-  if (mode === 'coc-war') {
-    return {
-      attackStartAt: draft.attackStartAt
-        ? new Date(draft.attackStartAt).toISOString()
-        : null,
-      warHours: draft.warHours === '' ? 24 : Number(draft.warHours),
-    };
-  }
+  if (mode === 'coc-war') return null;
   if (mode === 'football') {
     const htHome = draft.htHomeScore === '' ? null : Number(draft.htHomeScore);
     const htAway = draft.htAwayScore === '' ? null : Number(draft.htAwayScore);
@@ -281,7 +484,7 @@ export function SetsEntryFields({
           Sets {summary?.homeSetsWon ?? 0}–{summary?.awaySetsWon ?? 0}
         </span>
       </div>
-      <div className="grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-2">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2">
         <span />
         <span className="truncate text-center text-[11px] font-semibold">{homeName}</span>
         <span />
@@ -377,6 +580,7 @@ function ScoreField({
   value,
   onChange,
   max,
+  step,
   large,
   hint,
 }: {
@@ -384,6 +588,7 @@ function ScoreField({
   value: string;
   onChange: (v: string) => void;
   max?: number;
+  step?: number | string;
   large?: boolean;
   hint?: string;
 }) {
@@ -395,7 +600,8 @@ function ScoreField({
         type="number"
         min={0}
         max={max}
-        inputMode="numeric"
+        step={step}
+        inputMode={step != null && step !== 1 ? 'decimal' : 'numeric'}
         className={`mt-1 text-center font-bold ${large ? 'text-lg' : ''}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
