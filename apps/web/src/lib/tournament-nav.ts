@@ -43,6 +43,7 @@ const PUBLIC_TABS: MainTab[] = [
   'teams',
   'matches',
   'standings',
+  'stats',
   'schedule',
 ];
 
@@ -205,6 +206,11 @@ export function buildNavItems(opts: {
     if (opts.showStandings) {
       items.push({ id: 'standings', label: L('manage.standings', 'Standings') });
     }
+    items.push({
+      id: 'stats',
+      label: L('manage.stats', 'Stats'),
+      subs: statsSubs,
+    });
     items.push({
       id: 'schedule',
       label: L('manage.schedule', 'Schedule'),

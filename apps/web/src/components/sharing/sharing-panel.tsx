@@ -29,6 +29,7 @@ import {
 import { api, API_URL } from '@/lib/api';
 import type { Tournament } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { QrCodeCard } from '@/components/qr-code-card';
@@ -423,31 +424,19 @@ function ImportSection({ tournament, token }: { tournament: Tournament; token?: 
               {preview.warnings.slice(0, 5).map((w, i) => <li key={i}>{w}</li>)}
             </ul>
           )}
-          <div className="overflow-x-auto rounded-lg border border-[var(--color-line)]">
-            <table className="w-full text-left">
-              <thead className="bg-[var(--color-surface)] text-[var(--color-muted)]">
-                <tr>
-                  <th className="px-3 py-2">Seed</th>
-                  <th className="px-3 py-2">Name</th>
-                  <th className="px-3 py-2">Group</th>
-                  <th className="px-3 py-2">Players</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.slice(0, 12).map((r, i) => (
-                  <tr key={i} className="border-t border-[var(--color-line)]">
-                    <td className="px-3 py-1.5">{r.seed ?? '—'}</td>
-                    <td className="px-3 py-1.5 font-medium">{r.name}</td>
-                    <td className="px-3 py-1.5">{r.group ?? '—'}</td>
-                    <td className="px-3 py-1.5 text-[var(--color-muted)]">{r.players.join(', ') || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {preview.rows.length > 12 && (
-              <p className="px-3 py-2 text-[var(--color-muted)]">…and {preview.rows.length - 12} more</p>
-            )}
-          </div>
+          <AppGrid
+            rows={preview.rows.slice(0, 12).map((row, i) => ({ ...row, id: `${row.name}-${i}` }))}
+            getRowId={(row) => row.id}
+            columns={[
+              { headerName: 'Seed', minWidth: 80, valueGetter: (p) => p.data?.seed ?? '—' },
+              { headerName: 'Name', field: 'name', minWidth: 140, flex: 1, pinned: 'left' },
+              { headerName: 'Group', minWidth: 110, valueGetter: (p) => p.data?.group ?? '—' },
+              { headerName: 'Players', minWidth: 180, flex: 1, valueGetter: (p) => p.data?.players.join(', ') || '—' },
+            ]}
+          />
+          {preview.rows.length > 12 && (
+            <p className="px-3 py-2 text-[var(--color-muted)]">…and {preview.rows.length - 12} more</p>
+          )}
         </div>
       )}
     </Section>

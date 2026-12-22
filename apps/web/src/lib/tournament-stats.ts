@@ -13,7 +13,16 @@ export type TeamPerformanceRow = {
   goalsAgainst: number;
   points: number;
   mvpAwards: number;
+  destruction: number;
   rank: number;
+};
+
+export type CocPlayerTotals = {
+  earned: number;
+  conceded: number;
+  diff: number;
+  destruction: number | null;
+  totalDestruction: number | null;
 };
 
 export type KnockoutStatRow = {
@@ -82,6 +91,7 @@ export function computeTeamPerformance(
         goalsAgainst: s.pointsAgainst,
         points: s.points,
         mvpAwards: mvpByTeam.get(s.teamId) ?? 0,
+        destruction: teamTotalDestruction(tournament.matches, s.teamId),
         rank: s.rank,
       }));
   }
@@ -102,6 +112,7 @@ export function computeTeamPerformance(
       goalsAgainst: 0,
       points: 0,
       mvpAwards: mvpByTeam.get(team.id) ?? 0,
+      destruction: 0,
     });
   }
 
@@ -142,6 +153,7 @@ export function computeTeamPerformance(
         ...row,
         teamName: team?.name ?? 'Unknown',
         seed: team?.seed ?? null,
+        destruction: teamTotalDestruction(tournament.matches, row.teamId),
         rank: 0,
       };
     })
@@ -247,4 +259,74 @@ export function computeKnockoutStats(tournament: Tournament): KnockoutStatRow[] 
       if (d !== 0) return d;
       return (a.seed ?? 999) - (b.seed ?? 999);
     });
+}
+
+function matchDestruction(match: Match, teamId: string): number | null {
+  const stored =
+    match.homeTeamId === teamId
+      ? match.homePercent
+      : match.awayTeamId === teamId
+        ? match.awayPercent
+        : null;
+  if (stored != null) return stored;
+  const stats = (match.playerStats ?? []).filter((stat) => stat.teamId === teamId);
+  if (!stats.length) return null;
+  const sum = stats.reduce((total, stat) => total + (stat.points ?? 0), 0);
+  return Math.round((sum / stats.length) * 100) / 100;
+}
+
+export function teamTotalDestruction(matches: Match[], teamId: string): number {
+  let total = 0;
+  for (const match of matches) {
+    if (match.status !== 'COMPLETED' && match.status !== 'PROVISIONAL') continue;
+    if (match.homeTeamId !== teamId && match.awayTeamId !== teamId) continue;
+    const value = matchDestruction(match, teamId);
+    if (value != null) total += value;
+  }
+  return Math.round(total * 100) / 100;
+}
+
+export function cocPlayerTotals(
+  matches: Match[],
+  playerId: string,
+  teamId: string,
+  earnedFallback = 0,
+): CocPlayerTotals {
+  let earned = 0;
+  let conceded = 0;
+  let destructionSum = 0;
+  let destructionCount = 0;
+  let sawStats = false;
+
+  for (const match of matches) {
+    if (match.status !== 'COMPLETED' && match.status !== 'PROVISIONAL') continue;
+    const stat = (match.playerStats ?? []).find((row) => row.playerId === playerId);
+    if (!stat) continue;
+    sawStats = true;
+    earned += stat.goals ?? 0;
+    if (stat.points != null) {
+      destructionSum += stat.points;
+      destructionCount += 1;
+    }
+    const opponentStars =
+      match.homeTeamId === teamId
+        ? match.awayScore
+        : match.awayTeamId === teamId
+          ? match.homeScore
+          : null;
+    conceded += opponentStars ?? 0;
+  }
+
+  const stars = sawStats ? earned : earnedFallback;
+  return {
+    earned: stars,
+    conceded,
+    diff: stars - conceded,
+    destruction:
+      destructionCount > 0
+        ? Math.round((destructionSum / destructionCount) * 100) / 100
+        : null,
+    totalDestruction:
+      destructionCount > 0 ? Math.round(destructionSum * 100) / 100 : null,
+  };
 }

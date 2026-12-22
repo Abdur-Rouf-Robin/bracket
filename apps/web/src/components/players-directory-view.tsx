@@ -1,5 +1,7 @@
 'use client';
 
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
+import { AppGrid } from '@/components/ui/app-grid';
 import type { Tournament } from '@/lib/types';
 import { teamColor } from '@/lib/team-display';
 
@@ -52,74 +54,71 @@ export function AllPlayersView({ tournament }: { tournament: Tournament }) {
     );
   }
 
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]">
-      <table className="w-full min-w-[560px] text-left text-sm">
-        <thead className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/60 text-xs uppercase tracking-wider text-[var(--color-muted)]">
-          <tr>
-            <th className="px-4 py-3">Player</th>
-            <th className="px-4 py-3">Team</th>
-            <th className="px-4 py-3">Role</th>
-          </tr>
-        </thead>
-        <tbody>
-          {players.map((p) => {
-            const color =
-              p.poolColor ?? teamColor({ name: p.teamName, poolColor: null });
-            return (
-              <tr
-                key={p.id}
-                className="border-b border-[var(--color-line)] last:border-0"
+  const columns: ColDef<PlayerRow>[] = [
+    {
+      headerName: 'Player',
+      minWidth: 160,
+      flex: 1,
+      pinned: 'left',
+      cellRenderer: (params: ICellRendererParams<PlayerRow>) => {
+        const p = params.data;
+        if (!p) return null;
+        const color = p.poolColor ?? teamColor({ name: p.teamName, poolColor: null });
+        return (
+          <div className="flex items-center gap-2">
+            {p.photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.photoUrl} alt="" className="size-8 rounded-full object-cover" />
+            ) : (
+              <span
+                className="flex size-8 items-center justify-center rounded-full text-xs font-bold text-white"
+                style={{ backgroundColor: color }}
               >
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    {p.photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.photoUrl}
-                        alt=""
-                        className="size-8 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        className="flex size-8 items-center justify-center rounded-full text-xs font-bold text-white"
-                        style={{ backgroundColor: color }}
-                      >
-                        {p.name.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                    <span className="font-medium">{p.name}</span>
-                  </div>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    {p.teamLogoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.teamLogoUrl}
-                        alt=""
-                        className="size-6 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        className="flex size-6 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                        style={{ backgroundColor: color }}
-                      >
-                        {p.teamName.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                    <span className="text-[var(--color-muted)]">{p.teamName}</span>
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-[var(--color-muted)]">
-                  {p.isCaptain ? 'Captain' : p.isSub ? 'Substitute' : 'Player'}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="border-t border-[var(--color-line)] px-4 py-2 text-xs text-[var(--color-muted)]">
+                {p.name.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <span className="font-medium">{p.name}</span>
+          </div>
+        );
+      },
+    },
+    {
+      headerName: 'Team',
+      minWidth: 150,
+      flex: 1,
+      cellRenderer: (params: ICellRendererParams<PlayerRow>) => {
+        const p = params.data;
+        if (!p) return null;
+        const color = p.poolColor ?? teamColor({ name: p.teamName, poolColor: null });
+        return (
+          <div className="flex items-center gap-2">
+            {p.teamLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.teamLogoUrl} alt="" className="size-6 rounded-full object-cover" />
+            ) : (
+              <span
+                className="flex size-6 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                style={{ backgroundColor: color }}
+              >
+                {p.teamName.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <span className="text-[var(--color-muted)]">{p.teamName}</span>
+          </div>
+        );
+      },
+    },
+    {
+      headerName: 'Role',
+      minWidth: 110,
+      valueGetter: (p) => (p.data?.isCaptain ? 'Captain' : p.data?.isSub ? 'Substitute' : 'Player'),
+    },
+  ];
+
+  return (
+    <div>
+      <AppGrid rows={players} columns={columns} getRowId={(p) => p.id} rowHeight={52} />
+      <p className="mt-2 text-xs text-[var(--color-muted)]">
         {players.length} player{players.length === 1 ? '' : 's'} across{' '}
         {new Set(players.map((p) => p.teamId)).size} teams
       </p>

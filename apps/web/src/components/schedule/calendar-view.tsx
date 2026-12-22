@@ -14,6 +14,8 @@ import type {
 import { api } from '@/lib/api';
 import type { Tournament } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { AlertTriangle, CalendarDays, LayoutGrid, List, Plus } from './icons';
@@ -413,58 +415,74 @@ export function ListTable({
   if (!matches.length) {
     return <div className="gaming-card rounded-xl p-6 text-sm text-[var(--color-muted)]">No matches match the filters.</div>;
   }
-  return (
-    <div className="gaming-card overflow-x-auto rounded-xl">
-      <table className="w-full text-sm">
-        <thead className="text-left text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
-          <tr className="border-b border-[var(--color-line)]">
-            <th className="px-3 py-2">Time</th>
-            <th className="px-3 py-2">Station</th>
-            <th className="px-3 py-2">Round</th>
-            <th className="px-3 py-2">Match</th>
-            <th className="px-3 py-2">Status</th>
-            {manage && <th className="px-3 py-2">Referee</th>}
-            {onEdit && <th className="px-3 py-2" />}
-          </tr>
-        </thead>
-        <tbody>
-          {matches.map((m) => {
-            const mine = conflicts.filter((c) => c.matchIds.includes(m.id));
-            const score = scoreLine(m);
-            return (
-              <tr key={m.id} className="border-b border-[var(--color-line)]/60 last:border-0 hover:bg-[var(--color-surface)]/50">
-                <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
-                  {fmtTime(m.scheduledAt, tz, showDate ? 'EEE d MMM HH:mm' : 'HH:mm')}
-                  {m.endAt && <span className="text-[var(--color-muted)]">–{fmtTime(m.endAt, tz)}</span>}
-                </td>
-                <td className="px-3 py-2">{m.station?.name ?? m.stationLabel ?? <span className="text-[var(--color-muted)]">—</span>}</td>
-                <td className="px-3 py-2 text-xs text-[var(--color-muted)]">{roundLabel(m)}</td>
-                <td className="px-3 py-2">
-                  <span className={cn(!m.homeTeam && 'italic text-[var(--color-muted)]')}>{teamName(m.homeTeam)}</span>
-                  <span className="mx-1 text-[var(--color-muted)]">vs</span>
-                  <span className={cn(!m.awayTeam && 'italic text-[var(--color-muted)]')}>{teamName(m.awayTeam)}</span>
-                  {mine.length > 0 && (
-                    <span className="ml-2 inline-flex items-center gap-0.5 rounded-full bg-[var(--color-danger)]/15 px-1.5 text-[10px] font-bold text-[var(--color-danger)]" title={mine.map((c) => c.message).join('\n')}>
-                      <AlertTriangle className="size-3" /> {mine.length}
-                    </span>
-                  )}
-                </td>
-                <td className="px-3 py-2">
-                  <span className={statusBadge(m.status)}>{score ?? m.status}</span>
-                </td>
-                {manage && <td className="px-3 py-2 text-xs">{m.referee?.name ?? <span className="text-[var(--color-muted)]">—</span>}</td>}
-                {onEdit && (
-                  <td className="px-3 py-2 text-right">
-                    <Button variant="ghost" type="button" className="px-2 py-1 text-xs" onClick={() => onEdit(m)}>
-                      Edit
-                    </Button>
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+  const columns: ColDef<ScheduleMatchDto>[] = [
+    {
+      headerName: 'Time',
+      minWidth: 140,
+      pinned: 'left',
+      valueGetter: (p) => {
+        const m = p.data;
+        if (!m) return '';
+        const start = fmtTime(m.scheduledAt, tz, showDate ? 'EEE d MMM HH:mm' : 'HH:mm');
+        return m.endAt ? `${start}–${fmtTime(m.endAt, tz)}` : start;
+      },
+    },
+    {
+      headerName: 'Station',
+      minWidth: 120,
+      valueGetter: (p) => p.data?.station?.name ?? p.data?.stationLabel ?? '—',
+    },
+    { headerName: 'Round', minWidth: 110, valueGetter: (p) => (p.data ? roundLabel(p.data) : '') },
+    {
+      headerName: 'Match',
+      minWidth: 200,
+      flex: 1,
+      cellRenderer: (params: ICellRendererParams<ScheduleMatchDto>) => {
+        const m = params.data;
+        if (!m) return null;
+        const mine = conflicts.filter((c) => c.matchIds.includes(m.id));
+        return (
+          <span>
+            <span className={cn(!m.homeTeam && 'italic text-[var(--color-muted)]')}>{teamName(m.homeTeam)}</span>
+            <span className="mx-1 text-[var(--color-muted)]">vs</span>
+            <span className={cn(!m.awayTeam && 'italic text-[var(--color-muted)]')}>{teamName(m.awayTeam)}</span>
+            {mine.length > 0 && (
+              <span className="ml-2 inline-flex items-center gap-0.5 rounded-full bg-[var(--color-danger)]/15 px-1.5 text-[10px] font-bold text-[var(--color-danger)]" title={mine.map((c) => c.message).join('\n')}>
+                <AlertTriangle className="size-3" /> {mine.length}
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
+    {
+      headerName: 'Status',
+      minWidth: 110,
+      cellRenderer: (params: ICellRendererParams<ScheduleMatchDto>) => {
+        const m = params.data;
+        if (!m) return null;
+        return <span className={statusBadge(m.status)}>{scoreLine(m) ?? m.status}</span>;
+      },
+    },
+    ...(manage
+      ? ([{ headerName: 'Referee', minWidth: 120, valueGetter: (p) => p.data?.referee?.name ?? '—' }] satisfies ColDef<ScheduleMatchDto>[])
+      : []),
+    ...(onEdit
+      ? ([
+          {
+            headerName: 'Edit',
+            minWidth: 90,
+            sortable: false,
+            cellRenderer: (params: ICellRendererParams<ScheduleMatchDto>) =>
+              params.data ? (
+                <Button variant="ghost" type="button" className="px-2 py-1 text-xs" onClick={() => onEdit(params.data!)}>
+                  Edit
+                </Button>
+              ) : null,
+          },
+        ] satisfies ColDef<ScheduleMatchDto>[])
+      : []),
+  ];
+
+  return <AppGrid rows={matches} columns={columns} getRowId={(m) => m.id} />;
 }

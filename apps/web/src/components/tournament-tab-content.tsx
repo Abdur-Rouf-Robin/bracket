@@ -32,9 +32,10 @@ import { DangerZonePanel } from '@/components/settings/danger-zone-panel';
 import type { MainTab } from '@/lib/tournament-nav';
 import { hasKnockoutPhase, knockoutMatches } from '@/lib/tournament-stats';
 import type { Tournament } from '@/lib/types';
-import type {
-  ShareCardPayload,
-  TournamentMvpRow,
+import {
+  profileForGameName,
+  type ShareCardPayload,
+  type TournamentMvpRow,
 } from '@bracket/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -179,6 +180,8 @@ export function TournamentTabContent({
           return (
             <PlayerPerformanceTable
               rows={showMvp ? mvpRows : []}
+              tournament={tournament}
+              isCoc={profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'coc-war'}
             />
           );
         case 'edit':

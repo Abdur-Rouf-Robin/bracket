@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import type { Tournament } from '@/lib/types';
-import type { TournamentMvpRow } from '@bracket/shared';
+import { profileForGameName, type TournamentMvpRow } from '@bracket/shared';
 import { navHref } from '@/lib/tournament-nav';
+import { formatPercent } from '@/lib/grid-columns';
 import { computeTeamPerformance } from '@/lib/tournament-stats';
 import { StandingsTable } from '@/components/bracket-view';
 
@@ -25,6 +26,7 @@ export function TournamentOverviewSection({
   const total = tournament.matches.length;
   const topTeams = computeTeamPerformance(tournament, mvpRows).slice(0, 5);
   const topPlayers = mvpRows.slice(0, 5);
+  const isCoc = profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'coc-war';
 
   const cards = [
     {
@@ -124,7 +126,7 @@ export function TournamentOverviewSection({
                   </span>
                 </span>
                 <span className="tabular-nums text-[var(--color-muted)]">
-                  {p.totalMvpScore} pts
+                  {isCoc ? formatPercent(p.totalPoints) : `${p.totalMvpScore} pts`}
                 </span>
               </li>
             ))}

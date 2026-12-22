@@ -222,50 +222,13 @@ function DayList({
 
   return (
     <>
-      <ul className="space-y-2 md:hidden">
-        {loading ? (
-          <li className="text-sm text-[var(--color-muted)]">{copy.loading}</li>
-        ) : days.length === 0 ? (
-          <li className="text-sm text-[var(--color-muted)]">{copy.noCostingDays}</li>
-        ) : (
-          days.map((day) => (
-            <li key={day.id} className="card p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold">{formatDay(day.date)}</p>
-                  <p className="text-xs text-[var(--color-muted)]">{copy.featherNumber} {day.featherNumber}</p>
-                </div>
-                <DayPlayers players={day.players} />
-              </div>
-              <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                <div>
-                  <dt className="text-[var(--color-muted)]">{copy.perPerson}</dt>
-                  <dd className="tabular-nums">{formatMoney(day.perPerson, currency)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[var(--color-muted)]">{copy.players}</dt>
-                  <dd className="tabular-nums">{day.players.length}</dd>
-                </div>
-                <div>
-                  <dt className="text-[var(--color-muted)]">{copy.totalCost}</dt>
-                  <dd className="font-semibold tabular-nums">
-                    {formatMoney(dayTotal(day.perPerson, day.players.length), currency)}
-                  </dd>
-                </div>
-              </dl>
-            </li>
-          ))
-        )}
-      </ul>
-      <div className="hidden md:block">
-        <DataTable
-          columns={columns}
-          rows={days}
-          rowKey={(row) => row.id}
-          loading={loading}
-          emptyMessage={copy.noCostingDays}
-        />
-      </div>
+      <DataTable
+        columns={columns}
+        rows={days}
+        rowKey={(row) => row.id}
+        loading={loading}
+        emptyMessage={copy.noCostingDays}
+      />
     </>
   );
 }
@@ -356,50 +319,13 @@ function PlayerBalances({
 
   return (
     <>
-      <ul className="space-y-2 md:hidden">
-        {loading ? (
-          <li className="text-sm text-[var(--color-muted)]">{copy.loading}</li>
-        ) : tableRows.length === 0 ? (
-          <li className="text-sm text-[var(--color-muted)]">{copy.noPlayersYet}</li>
-        ) : (
-          tableRows.map((row) => (
-            <li key={row.id} className="card p-3">
-              {row.total ? (
-                <p className="font-semibold">{copy.total}</p>
-              ) : (
-                <Link href={`/feather/${eventId}/money/${row.id}`} className="font-semibold hover:text-[var(--color-accent)]">
-                  {row.name}
-                </Link>
-              )}
-              <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                <div>
-                  <dt className="text-[var(--color-muted)]">{copy.money}</dt>
-                  <dd className="tabular-nums">{formatMoney(row.money[currency], currency)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[var(--color-muted)]">{copy.costing}</dt>
-                  <dd className="tabular-nums">{formatMoney(row.costing[currency], currency)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[var(--color-muted)]">{copy.balance}</dt>
-                  <dd className={`font-semibold tabular-nums ${balanceClass(row.balance[currency])}`}>
-                    {formatMoney(row.balance[currency], currency)}
-                  </dd>
-                </div>
-              </dl>
-            </li>
-          ))
-        )}
-      </ul>
-      <div className="hidden md:block">
-        <DataTable
-          columns={columns}
-          rows={tableRows}
-          rowKey={(row) => row.id}
-          loading={loading}
-          emptyMessage={copy.noPlayersYet}
-        />
-      </div>
+      <DataTable
+        columns={columns}
+        rows={tableRows}
+        rowKey={(row) => row.id}
+        loading={loading}
+        emptyMessage={copy.noPlayersYet}
+      />
     </>
   );
 }

@@ -443,7 +443,7 @@ function CocAttackLines({
             <p className="font-semibold">{side.name}</p>
             {rows.map((stat) => (
               <p key={stat.id} className="text-[var(--color-muted)]">
-                {stat.player?.name ?? 'Player'} · {stat.goals} stars · {stat.points}%
+                {stat.player?.name ?? 'Player'} · {stat.goals} stars · {stat.points}% destruction
               </p>
             ))}
           </div>

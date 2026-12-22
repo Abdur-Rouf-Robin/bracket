@@ -3,6 +3,7 @@
 import type { EngineGroup, EngineTeam, GeneratedMatch } from '@bracket/bracket-engine';
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { AppGrid } from '@/components/ui/app-grid';
 import type { PreviewResult } from './generate-preview';
 
 type Side = 'home' | 'away';
@@ -232,33 +233,18 @@ function RankingTable({
   teams: EngineTeam[];
   mode: 'points' | 'time' | 'placement';
 }) {
-  const cols =
-    mode === 'time' ? ['#', 'Participant', 'Best time'] : mode === 'placement' ? ['#', 'Participant', 'Placement', 'Points'] : ['#', 'Participant', 'Events', 'Points'];
+  const extra =
+    mode === 'time' ? ['Best time'] : mode === 'placement' ? ['Placement', 'Points'] : ['Events', 'Points'];
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead className="bg-[var(--color-surface)] text-[10px] uppercase tracking-widest text-[var(--color-muted)]">
-          <tr>
-            {cols.map((c, i) => (
-              <th key={c} className={cn('px-3 py-2 text-left font-bold', i >= 2 && 'text-right')}>
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[var(--color-line)]">
-          {teams.map((t, i) => (
-            <tr key={t.id}>
-              <td className="px-3 py-1.5 tabular-nums text-[var(--color-muted)]">{i + 1}</td>
-              <td className="px-3 py-1.5 font-semibold">{t.name}</td>
-              {cols.slice(2).map((c) => (
-                <td key={c} className="px-3 py-1.5 text-right text-[var(--color-muted)]">—</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <AppGrid
+      rows={teams.map((team, i) => ({ ...team, rank: i + 1 }))}
+      getRowId={(team) => team.id}
+      columns={[
+        { headerName: '#', field: 'rank', minWidth: 56, pinned: 'left' },
+        { headerName: 'Participant', field: 'name', minWidth: 140, flex: 1, pinned: 'left' },
+        ...extra.map((headerName) => ({ headerName, minWidth: 90, valueGetter: () => '—' })),
+      ]}
+    />
   );
 }
 

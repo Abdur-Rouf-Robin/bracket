@@ -28,6 +28,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { CricketCoinToss } from '@/components/cricket-coin-toss-dynamic';
 import { CricketFixPanel } from '@/components/cricket-fix-panel';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ICellRendererParams } from 'ag-grid-community';
 import { api } from '@/lib/api';
 import { endReasonLabel, localizeCricketResult, localizeDismissal, useCricketCopy, wicketLabel } from '@/lib/cricket-copy';
 import type { Match, Team, Tournament } from '@/lib/types';
@@ -2015,119 +2017,156 @@ export function CricketScoreboardPanel(props: Props) {
             </span>
           </h3>
 
-          {sheetPart === 'batting' && <div className="overflow-x-auto">
-            <table className="w-full text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
-                  <th className="py-1 pr-2">{copy.batsman}</th>
-                  <th className="px-1 py-1">{copy.runs}</th>
-                  <th className="px-1 py-1">{copy.balls}</th>
-                  <th className="hidden px-1 py-1 sm:table-cell">{copy.fours}</th>
-                  <th className="hidden px-1 py-1 sm:table-cell">{copy.sixes}</th>
-                  <th className="hidden px-1 py-1 md:table-cell">{copy.strikeRate}</th>
-                  <th className="hidden px-1 py-1 md:table-cell">{copy.pts}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...inn.batting.map((b) => ({ kind: 'bat' as const, row: b })), ...rosterFor(inn.battingTeamId)
+          {sheetPart === 'batting' && (
+            <AppGrid<{
+              id: string;
+              name: string;
+              captain: boolean;
+              note?: string;
+              duck?: string;
+              runs: string | number;
+              balls: string | number;
+              fours: string | number;
+              sixes: string | number;
+              strikeRate: string | number;
+              points: string | number;
+            }>
+              rows={[
+                ...inn.batting.map((row) => ({
+                  id: row.playerId,
+                  name: row.playerName,
+                  captain:
+                    board?.homeRoster?.some((p) => p.id === row.playerId && p.captain) ||
+                    board?.awayRoster?.some((p) => p.id === row.playerId && p.captain) ||
+                    false,
+                  note: row.isOut && row.dismissal
+                    ? localizeDismissal(copy, row.dismissal)
+                    : !row.isOut
+                      ? row.playerId === inn.strikerId
+                        ? copy.notOutStar
+                        : copy.notOut
+                      : undefined,
+                  duck: row.isGoldenDuck ? copy.goldenDuck : row.isDuck ? copy.duck : undefined,
+                  runs: row.runs,
+                  balls: row.balls,
+                  fours: row.fours,
+                  sixes: row.sixes,
+                  strikeRate: row.strikeRate,
+                  points: row.points,
+                })),
+                ...rosterFor(inn.battingTeamId)
                   .filter((player) => !inn.batting.some((row) => row.playerId === player.id))
-                  .map((player) => ({ kind: 'wait' as const, player }))].map((item) => item.kind === 'bat' ? (
-                  <tr key={item.row.playerId} className="border-b border-[var(--color-line)]/50">
-                    <td className="py-1 pr-2">
-                      {item.row.playerName}
-                      {(board?.homeRoster?.some((p) => p.id === item.row.playerId && p.captain) ||
-                        board?.awayRoster?.some((p) => p.id === item.row.playerId && p.captain)) && (
-                        <span className="ml-1 text-[10px] font-bold text-[var(--color-accent)]">C</span>
-                      )}
-                      {item.row.isGoldenDuck && (
-                        <span className="ml-1 rounded bg-red-500/20 px-1 text-[10px] text-red-700">{copy.goldenDuck}</span>
-                      )}
-                      {item.row.isDuck && !item.row.isGoldenDuck && (
-                        <span className="ml-1 rounded bg-amber-500/20 px-1 text-[10px] text-amber-800">{copy.duck}</span>
-                      )}
-                      {item.row.isOut && item.row.dismissal && (
-                        <span className="block text-[10px] text-[var(--color-muted)]">{localizeDismissal(copy, item.row.dismissal)}</span>
-                      )}
-                      {!item.row.isOut && (
-                        <span className="text-[10px] text-[var(--color-accent)]">
-                          {item.row.playerId === inn.strikerId ? ` ${copy.notOutStar}` : ` ${copy.notOut}`}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-1 py-1 font-mono">{item.row.runs}</td>
-                    <td className="px-1 py-1 font-mono">{item.row.balls}</td>
-                    <td className="hidden px-1 py-1 font-mono sm:table-cell">{item.row.fours}</td>
-                    <td className="hidden px-1 py-1 font-mono sm:table-cell">{item.row.sixes}</td>
-                    <td className="hidden px-1 py-1 font-mono md:table-cell">{item.row.strikeRate}</td>
-                    <td className="hidden px-1 py-1 font-mono md:table-cell">{item.row.points}</td>
-                  </tr>
-                ) : (
-                  <tr key={item.player.id} className="border-b border-[var(--color-line)]/50 text-[var(--color-muted)]">
-                    <td className="py-1 pr-2">
-                      {item.player.name}
-                      {item.player.substitute !== true && (board?.homeRoster?.some((p) => p.id === item.player.id && p.captain) ||
-                        board?.awayRoster?.some((p) => p.id === item.player.id && p.captain)) && (
-                        <span className="ml-1 text-[10px] font-bold text-[var(--color-accent)]">C</span>
-                      )}
-                      <span className="block text-[10px]">
-                        {inn.status === 'COMPLETED' ? copy.didNotBat : copy.yetToBat}
+                  .map((player) => ({
+                    id: player.id,
+                    name: player.name,
+                    captain:
+                      player.substitute !== true &&
+                      (board?.homeRoster?.some((p) => p.id === player.id && p.captain) ||
+                        board?.awayRoster?.some((p) => p.id === player.id && p.captain) ||
+                        false),
+                    note: inn.status === 'COMPLETED' ? copy.didNotBat : copy.yetToBat,
+                    runs: '—',
+                    balls: '—',
+                    fours: '—',
+                    sixes: '—',
+                    strikeRate: '—',
+                    points: '—',
+                  })),
+              ]}
+              getRowId={(row) => row.id}
+              rowHeight={52}
+              columns={[
+                {
+                  headerName: copy.batsman,
+                  minWidth: 160,
+                  flex: 1,
+                  pinned: 'left',
+                  cellRenderer: (params: ICellRendererParams<{ name: string; captain: boolean; note?: string; duck?: string }>) => {
+                    const row = params.data;
+                    if (!row) return null;
+                    return (
+                      <span>
+                        {row.name}
+                        {row.captain && <span className="ml-1 text-[10px] font-bold text-[var(--color-accent)]">C</span>}
+                        {row.duck && (
+                          <span className="ml-1 rounded bg-amber-500/20 px-1 text-[10px] text-amber-800">{row.duck}</span>
+                        )}
+                        {row.note && <span className="block text-[10px] text-[var(--color-muted)]">{row.note}</span>}
                       </span>
-                    </td>
-                    <td className="px-1 py-1 font-mono">—</td>
-                    <td className="px-1 py-1 font-mono">—</td>
-                    <td className="hidden px-1 py-1 font-mono sm:table-cell">—</td>
-                    <td className="hidden px-1 py-1 font-mono sm:table-cell">—</td>
-                    <td className="hidden px-1 py-1 font-mono md:table-cell">—</td>
-                    <td className="hidden px-1 py-1 font-mono md:table-cell">—</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>}
+                    );
+                  },
+                },
+                { headerName: copy.runs, field: 'runs', minWidth: 70 },
+                { headerName: copy.balls, field: 'balls', minWidth: 70 },
+                { headerName: copy.fours, field: 'fours', minWidth: 70 },
+                { headerName: copy.sixes, field: 'sixes', minWidth: 70 },
+                { headerName: copy.strikeRate, field: 'strikeRate', minWidth: 90 },
+                { headerName: copy.pts, field: 'points', minWidth: 70 },
+              ]}
+            />
+          )}
 
-          {sheetPart === 'bowling' && <div className="overflow-x-auto">
-            <table className="w-full text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
-                  <th className="py-1 pr-2">{copy.bowler}</th>
-                  <th className="px-1 py-1">{copy.overs}</th>
-                  <th className="px-1 py-1">{copy.runs}</th>
-                  <th className="px-1 py-1">{copy.wickets}</th>
-                  <th className="hidden px-1 py-1 sm:table-cell">{copy.economy}</th>
-                  <th className="hidden px-1 py-1 md:table-cell">{copy.pts}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {inn.bowling.map((b) => (
-                  <tr key={b.playerId} className="border-b border-[var(--color-line)]/50">
-                    <td className="py-1 pr-2">{b.playerName}</td>
-                    <td className="px-1 py-1 font-mono">{b.overs}</td>
-                    <td className="px-1 py-1 font-mono">{b.runs}</td>
-                    <td className="px-1 py-1 font-mono">{b.wickets}</td>
-                    <td className="hidden px-1 py-1 font-mono sm:table-cell">{b.economy}</td>
-                    <td className="hidden px-1 py-1 font-mono md:table-cell">{b.points}</td>
-                  </tr>
-                ))}
-                {rosterFor(inn.bowlingTeamId)
+          {sheetPart === 'bowling' && (
+            <AppGrid<{
+              id: string;
+              name: string;
+              note?: string;
+              overs: string;
+              runs: string | number;
+              wickets: string | number;
+              economy: string | number;
+              points: string | number;
+            }>
+              rows={[
+                ...inn.bowling.map((row) => ({
+                  id: row.playerId,
+                  name: row.playerName,
+                  overs: row.overs,
+                  runs: row.runs,
+                  wickets: row.wickets,
+                  economy: row.economy,
+                  points: row.points,
+                })),
+                ...rosterFor(inn.bowlingTeamId)
                   .filter((player) => !inn.bowling.some((row) => row.playerId === player.id))
-                  .map((player) => (
-                    <tr key={player.id} className="border-b border-[var(--color-line)]/50 text-[var(--color-muted)]">
-                      <td className="py-1 pr-2">
-                        {player.name}
-                        <span className="block text-[10px]">
-                          {inn.status === 'COMPLETED' ? copy.didNotBowl : copy.yetToBowl}
-                        </span>
-                      </td>
-                      <td className="px-1 py-1 font-mono">—</td>
-                      <td className="px-1 py-1 font-mono">—</td>
-                      <td className="px-1 py-1 font-mono">—</td>
-                      <td className="hidden px-1 py-1 font-mono sm:table-cell">—</td>
-                      <td className="hidden px-1 py-1 font-mono md:table-cell">—</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>}
+                  .map((player) => ({
+                    id: player.id,
+                    name: player.name,
+                    note: inn.status === 'COMPLETED' ? copy.didNotBowl : copy.yetToBowl,
+                    overs: '—',
+                    runs: '—',
+                    wickets: '—',
+                    economy: '—',
+                    points: '—',
+                  })),
+              ]}
+              getRowId={(row) => row.id}
+              rowHeight={52}
+              columns={[
+                {
+                  headerName: copy.bowler,
+                  minWidth: 150,
+                  flex: 1,
+                  pinned: 'left',
+                  cellRenderer: (params: ICellRendererParams<{ name: string; note?: string }>) => {
+                    const row = params.data;
+                    if (!row) return null;
+                    return (
+                      <span>
+                        {row.name}
+                        {row.note && <span className="block text-[10px] text-[var(--color-muted)]">{row.note}</span>}
+                      </span>
+                    );
+                  },
+                },
+                { headerName: copy.overs, field: 'overs', minWidth: 80 },
+                { headerName: copy.runs, field: 'runs', minWidth: 70 },
+                { headerName: copy.wickets, field: 'wickets', minWidth: 90 },
+                { headerName: copy.economy, field: 'economy', minWidth: 90 },
+                { headerName: copy.pts, field: 'points', minWidth: 70 },
+              ]}
+            />
+          )}
 
           {sheetPart === 'batting' && inn.fallOfWickets.length > 0 && (
             <div>

@@ -14,6 +14,8 @@ import { BracketView } from '@/components/bracket-view';
 import { TournamentPasswordGate } from '@/components/tournament-password-gate';
 import { shouldHideBranding, tournamentBrandStyle } from '@/components/sharing/brand-style';
 import { matchLabel, sortByRoundThenTime } from '@/components/sharing/match-label';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ICellRendererParams } from 'ag-grid-community';
 
 const TREE_FORMATS = new Set(['SINGLE_ELIMINATION', 'DOUBLE_ELIMINATION', 'GROUPS_KNOCKOUT']);
 
@@ -237,41 +239,43 @@ function StandingsSlide({ tournament, groupId }: { tournament: Tournament; group
     .slice(0, 16);
   const showSets = rows.some((r) => (r.setsWon ?? 0) > 0);
   return (
-    <div className="overflow-x-auto">
-    <table className="w-full text-left text-sm sm:text-2xl">
-      <thead className="text-sm uppercase tracking-wider text-white/50">
-        <tr>
-          <th className="pb-2 pr-4">#</th>
-          <th className="pb-2">Team</th>
-          <th className="pb-2 text-center">P</th>
-          <th className="pb-2 text-center">W</th>
-          <th className="pb-2 text-center">D</th>
-          <th className="pb-2 text-center">L</th>
-          {showSets ? <th className="pb-2 text-center">Sets</th> : <th className="pb-2 text-center">+/−</th>}
-          <th className="pb-2 text-right">Pts</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((s, i) => (
-          <tr key={s.id} className={`border-t border-white/10 ${i < 3 ? 'text-white' : 'text-white/80'}`}>
-            <td className="py-2 pr-4 font-mono text-white/60">{s.rank}</td>
-            <td className="py-2">
+    <AppGrid<Standing>
+      rows={rows}
+      getRowId={(s) => s.id}
+      rowHeight={56}
+      headerHeight={48}
+      getRowClass={(s) => (s.rank <= 3 ? 'standings-advance-row' : undefined)}
+      columns={[
+        { headerName: '#', field: 'rank', minWidth: 64, pinned: 'left' },
+        {
+          headerName: 'Team',
+          minWidth: 180,
+          flex: 1,
+          pinned: 'left',
+          cellRenderer: (params: ICellRendererParams<Standing>) => {
+            const s = params.data;
+            if (!s) return null;
+            return (
               <span className="flex items-center gap-3">
                 {s.team.logoUrl && <img src={s.team.logoUrl} alt="" className="h-9 w-9 rounded object-cover" />}
                 <span className="font-semibold">{s.team.name}</span>
               </span>
-            </td>
-            <td className="py-2 text-center">{s.played}</td>
-            <td className="py-2 text-center">{s.wins}</td>
-            <td className="py-2 text-center">{s.draws}</td>
-            <td className="py-2 text-center">{s.losses}</td>
-            <td className="py-2 text-center font-mono">{showSets ? `${s.setsWon ?? 0}–${s.setsLost ?? 0}` : s.pointsFor - s.pointsAgainst}</td>
-            <td className="py-2 text-right font-bold text-[var(--color-accent)]">{s.points}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    </div>
+            );
+          },
+        },
+        { headerName: 'P', field: 'played', minWidth: 70 },
+        { headerName: 'W', field: 'wins', minWidth: 70 },
+        { headerName: 'D', field: 'draws', minWidth: 70 },
+        { headerName: 'L', field: 'losses', minWidth: 70 },
+        {
+          headerName: showSets ? 'Sets' : '+/−',
+          minWidth: 90,
+          valueGetter: (p) =>
+            p.data ? (showSets ? `${p.data.setsWon ?? 0}–${p.data.setsLost ?? 0}` : p.data.pointsFor - p.data.pointsAgainst) : '',
+        },
+        { headerName: 'Pts', field: 'points', minWidth: 80 },
+      ]}
+    />
   );
 }
 

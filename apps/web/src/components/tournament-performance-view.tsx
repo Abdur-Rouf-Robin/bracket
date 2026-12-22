@@ -1,19 +1,34 @@
 'use client';
 
 import { profileForGameName, type TournamentMvpRow } from '@bracket/shared';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { MvpLeaderboard } from '@/components/mvp-leaderboard';
+import { AppGrid } from '@/components/ui/app-grid';
+import { compactPinnedWidth, formatPercent, signedNumber } from '@/lib/grid-columns';
 import type { Tournament } from '@/lib/types';
 import {
+  cocPlayerTotals,
   computeKnockoutStats,
   computeTeamPerformance,
   type KnockoutStatRow,
   type TeamPerformanceRow,
 } from '@/lib/tournament-stats';
 
+type PlayerGridRow = TournamentMvpRow & {
+  starsEarned: number;
+  avgStars: number | null;
+  destruction: number | null;
+  totalDestruction: number | null;
+};
+
 export function PlayerPerformanceTable({
   rows,
+  isCoc = false,
+  tournament,
 }: {
   rows: TournamentMvpRow[];
+  isCoc?: boolean;
+  tournament?: Tournament;
 }) {
   if (!rows.length) {
     return (
@@ -23,49 +38,107 @@ export function PlayerPerformanceTable({
     );
   }
 
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]">
-      <table className="w-full min-w-[720px] text-left text-sm">
-        <thead className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/60 text-xs uppercase tracking-wider text-[var(--color-muted)]">
-          <tr>
-            <th className="px-4 py-3">#</th>
-            <th className="px-4 py-3">Player</th>
-            <th className="px-4 py-3">Team</th>
-            <th className="px-4 py-3">Matches</th>
-            <th className="px-4 py-3">MVP</th>
-            <th className="px-4 py-3">Pts</th>
-            <th className="px-4 py-3">G</th>
-            <th className="px-4 py-3">A</th>
-            <th className="px-4 py-3">K</th>
-            <th className="px-4 py-3">D</th>
-            <th className="px-4 py-3">Rating</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.playerId}
-              className="border-b border-[var(--color-line)] last:border-0"
-            >
-              <td className="px-4 py-3 font-bold tabular-nums">{r.rank}</td>
-              <td className="px-4 py-3 font-medium">{r.playerName}</td>
-              <td className="px-4 py-3 text-[var(--color-muted)]">{r.teamName}</td>
-              <td className="px-4 py-3 tabular-nums">{r.matchesPlayed}</td>
-              <td className="px-4 py-3 font-semibold tabular-nums">
-                {r.mvpAwards}
-              </td>
-              <td className="px-4 py-3 tabular-nums">{r.totalMvpScore}</td>
-              <td className="px-4 py-3 tabular-nums">{r.totalGoals}</td>
-              <td className="px-4 py-3 tabular-nums">{r.totalAssists}</td>
-              <td className="px-4 py-3 tabular-nums">{r.totalKills}</td>
-              <td className="px-4 py-3 tabular-nums">{r.totalDeaths}</td>
-              <td className="px-4 py-3 tabular-nums">{r.avgRating ?? '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const gridRows: PlayerGridRow[] = rows.map((row) => {
+    const totals = cocPlayerTotals(
+      tournament?.matches ?? [],
+      row.playerId,
+      row.teamId,
+      row.totalGoals,
+    );
+    const earned = totals.earned || row.totalGoals;
+    return {
+      ...row,
+      starsEarned: earned,
+      avgStars: row.matchesPlayed
+        ? Math.round((earned / row.matchesPlayed) * 100) / 100
+        : null,
+      destruction:
+        totals.destruction ??
+        (row.matchesPlayed ? Math.round((row.totalPoints / row.matchesPlayed) * 100) / 100 : null),
+      totalDestruction:
+        totals.totalDestruction ??
+        (row.totalPoints ? Math.round(row.totalPoints * 100) / 100 : null),
+    };
+  });
+  const playerWidth = compactPinnedWidth(gridRows.map((row) => row.playerName));
+
+  const columns: ColDef<PlayerGridRow>[] = isCoc
+    ? [
+        {
+          headerName: '#',
+          field: 'rank',
+          pinned: 'left',
+          lockPinned: true,
+          width: 48,
+          minWidth: 44,
+          maxWidth: 52,
+          flex: 0,
+        },
+        {
+          headerName: 'Player',
+          field: 'playerName',
+          pinned: 'left',
+          lockPinned: true,
+          width: playerWidth,
+          minWidth: 72,
+          maxWidth: 124,
+          flex: 0,
+          cellRenderer: (params: ICellRendererParams<PlayerGridRow>) =>
+            params.data ? (
+              <span className="block truncate font-medium" title={params.data.playerName}>
+                {params.data.playerName}
+              </span>
+            ) : null,
+        },
+        { headerName: 'Team', field: 'teamName', minWidth: 120, width: 140 },
+        { headerName: 'Matches', field: 'matchesPlayed', minWidth: 84, width: 90 },
+        { headerName: 'MVP', field: 'mvpAwards', minWidth: 64, width: 72 },
+        { headerName: 'Stars Earned', field: 'starsEarned', minWidth: 108, width: 116 },
+        {
+          headerName: 'Avg stars',
+          field: 'avgStars',
+          minWidth: 92,
+          width: 98,
+          valueFormatter: (p) => (p.value == null ? '—' : String(p.value)),
+        },
+        {
+          headerName: 'Avg destruction',
+          field: 'destruction',
+          minWidth: 120,
+          width: 128,
+          valueFormatter: (p) => formatPercent(p.value as number | null),
+        },
+        {
+          headerName: 'Total destruction',
+          field: 'totalDestruction',
+          minWidth: 132,
+          width: 140,
+          valueFormatter: (p) => formatPercent(p.value as number | null),
+        },
+      ]
+    : [
+        { headerName: '#', field: 'rank', minWidth: 56, width: 56 },
+        {
+          headerName: 'Player',
+          field: 'playerName',
+          pinned: 'left',
+          lockPinned: true,
+          width: playerWidth,
+          minWidth: 72,
+          maxWidth: 140,
+        },
+        { headerName: 'Team', field: 'teamName', minWidth: 130 },
+        { headerName: 'Matches', field: 'matchesPlayed', minWidth: 100 },
+        { headerName: 'MVP', field: 'mvpAwards', minWidth: 80 },
+        { headerName: 'Pts', field: 'totalMvpScore', minWidth: 80 },
+        { headerName: 'G', field: 'totalGoals', minWidth: 70 },
+        { headerName: 'A', field: 'totalAssists', minWidth: 70 },
+        { headerName: 'K', field: 'totalKills', minWidth: 70 },
+        { headerName: 'D', field: 'totalDeaths', minWidth: 70 },
+        { headerName: 'Rating', minWidth: 90, valueGetter: (p) => p.data?.avgRating ?? '—' },
+      ];
+
+  return <AppGrid rows={gridRows} columns={columns} getRowId={(row) => row.playerId} />;
 }
 
 export function TeamPerformanceTable({
@@ -83,45 +156,58 @@ export function TeamPerformanceTable({
     );
   }
 
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/60 text-xs uppercase tracking-wider text-[var(--color-muted)]">
-          <tr>
-            <th className="px-4 py-3">#</th>
-            <th className="px-4 py-3">Team</th>
-            <th className="px-4 py-3">P</th>
-            <th className="px-4 py-3">W</th>
-            <th className="px-4 py-3">L</th>
-            <th className="px-4 py-3">D</th>
-            <th className="px-4 py-3">{isCoc ? 'Stars Earned' : 'GF'}</th>
-            <th className="px-4 py-3">{isCoc ? 'Stars Conceded' : 'GA'}</th>
-            <th className="px-4 py-3">Pts</th>
-            <th className="px-4 py-3">MVP</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.teamId}
-              className="border-b border-[var(--color-line)] last:border-0"
-            >
-              <td className="px-4 py-3 font-bold tabular-nums">{r.rank}</td>
-              <td className="px-4 py-3 font-semibold">{r.teamName}</td>
-              <td className="px-4 py-3 tabular-nums">{r.played}</td>
-              <td className="px-4 py-3 tabular-nums">{r.wins}</td>
-              <td className="px-4 py-3 tabular-nums">{r.losses}</td>
-              <td className="px-4 py-3 tabular-nums">{r.draws}</td>
-              <td className="px-4 py-3 tabular-nums">{r.goalsFor}</td>
-              <td className="px-4 py-3 tabular-nums">{r.goalsAgainst}</td>
-              <td className="px-4 py-3 font-semibold tabular-nums">{r.points}</td>
-              <td className="px-4 py-3 tabular-nums">{r.mvpAwards}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const teamWidth = compactPinnedWidth(rows.map((row) => row.teamName), 108, 168);
+  const columns: ColDef<TeamPerformanceRow>[] = isCoc
+    ? [
+        {
+          headerName: 'Team',
+          field: 'teamName',
+          pinned: 'left',
+          lockPinned: true,
+          width: teamWidth,
+          minWidth: 108,
+          maxWidth: 168,
+          flex: 0,
+        },
+        { headerName: 'MVP', field: 'mvpAwards', minWidth: 64, width: 72 },
+        { headerName: 'Earned', field: 'goalsFor', minWidth: 78, width: 84 },
+        { headerName: 'Conceded', field: 'goalsAgainst', minWidth: 92, width: 98 },
+        {
+          headerName: 'Dif',
+          minWidth: 64,
+          width: 70,
+          valueGetter: (p) => (p.data ? p.data.goalsFor - p.data.goalsAgainst : 0),
+          valueFormatter: (p) => signedNumber(Number(p.value ?? 0)),
+        },
+        {
+          headerName: 'Destruction',
+          field: 'destruction',
+          minWidth: 108,
+          width: 116,
+          valueFormatter: (p) => formatPercent(p.value as number | null),
+        },
+        { headerName: 'Points', field: 'points', minWidth: 78, width: 86 },
+      ]
+    : [
+        { headerName: '#', field: 'rank', minWidth: 56, width: 56 },
+        {
+          headerName: 'Team',
+          field: 'teamName',
+          minWidth: 140,
+          flex: 1,
+          pinned: 'left',
+        },
+        { headerName: 'P', field: 'played', minWidth: 70 },
+        { headerName: 'W', field: 'wins', minWidth: 70 },
+        { headerName: 'L', field: 'losses', minWidth: 70 },
+        { headerName: 'D', field: 'draws', minWidth: 70 },
+        { headerName: 'GF', field: 'goalsFor', minWidth: 80 },
+        { headerName: 'GA', field: 'goalsAgainst', minWidth: 80 },
+        { headerName: 'Pts', field: 'points', minWidth: 80 },
+        { headerName: 'MVP', field: 'mvpAwards', minWidth: 80 },
+      ];
+
+  return <AppGrid rows={rows} columns={columns} getRowId={(row) => row.teamId} />;
 }
 
 export function KnockoutStatsTable({ rows }: { rows: KnockoutStatRow[] }) {
@@ -133,37 +219,15 @@ export function KnockoutStatsTable({ rows }: { rows: KnockoutStatRow[] }) {
     );
   }
 
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]">
-      <table className="w-full min-w-[560px] text-left text-sm">
-        <thead className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/60 text-xs uppercase tracking-wider text-[var(--color-muted)]">
-          <tr>
-            <th className="px-4 py-3">Team</th>
-            <th className="px-4 py-3">Placement</th>
-            <th className="px-4 py-3">Last round</th>
-            <th className="px-4 py-3">W</th>
-            <th className="px-4 py-3">L</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.teamId}
-              className="border-b border-[var(--color-line)] last:border-0"
-            >
-              <td className="px-4 py-3 font-semibold">{r.teamName}</td>
-              <td className="px-4 py-3">{r.placement}</td>
-              <td className="px-4 py-3 text-[var(--color-muted)]">
-                {r.lastRoundLabel}
-              </td>
-              <td className="px-4 py-3 tabular-nums">{r.wins}</td>
-              <td className="px-4 py-3 tabular-nums">{r.losses}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const columns: ColDef<KnockoutStatRow>[] = [
+    { headerName: 'Team', field: 'teamName', minWidth: 150, flex: 1, pinned: 'left' },
+    { headerName: 'Placement', field: 'placement', minWidth: 120 },
+    { headerName: 'Last round', field: 'lastRoundLabel', minWidth: 130 },
+    { headerName: 'W', field: 'wins', minWidth: 70 },
+    { headerName: 'L', field: 'losses', minWidth: 70 },
+  ];
+
+  return <AppGrid rows={rows} columns={columns} getRowId={(row) => row.teamId} />;
 }
 
 export function TournamentStatsSection({
@@ -177,19 +241,15 @@ export function TournamentStatsSection({
 }) {
   const teamRows = computeTeamPerformance(tournament, mvpRows);
   const knockoutRows = computeKnockoutStats(tournament);
+  const isCoc = profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'coc-war';
 
   switch (sub) {
     case 'leaderboard':
-      return <MvpLeaderboard rows={mvpRows} />;
+      return <MvpLeaderboard rows={mvpRows} isCoc={isCoc} tournament={tournament} />;
     case 'knockout':
       return <KnockoutStatsTable rows={knockoutRows} />;
     case 'teams':
     default:
-      return (
-        <TeamPerformanceTable
-          rows={teamRows}
-          isCoc={profileForGameName(tournament.game?.name ?? '')?.matchEntry === 'coc-war'}
-        />
-      );
+      return <TeamPerformanceTable rows={teamRows} isCoc={isCoc} />;
   }
 }

@@ -15,6 +15,8 @@ import { MatchInlineResultForm } from '@/components/match-inline-result-form';
 import { MatchComments } from '@/components/match-comments';
 import { uploadImage } from '@/components/image-url-field';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -290,36 +292,61 @@ function MatchDetail({
       <section>
         <MatchResultView data={resultData} variant="card" />
         {match.sets && match.sets.length > 0 && (
-          <div className="panel-card mt-3 overflow-x-auto rounded-xl p-3">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
-                  <th className="py-1 pr-3 font-semibold">Team</th>
-                  {match.sets.map((_, i) => (
-                    <th key={i} className="px-2 py-1 text-center font-semibold">
-                      Set {i + 1}
-                    </th>
-                  ))}
-                  <th className="px-2 py-1 text-center font-semibold">Sets</th>
-                </tr>
-              </thead>
-              <tbody>
-                <SetRow
-                  name={match.homeTeam?.name ?? 'Home'}
-                  scores={match.sets.map((s) => s.home)}
-                  opp={match.sets.map((s) => s.away)}
-                  total={match.homeSetsWon}
-                  winner={match.winnerTeamId === match.homeTeamId}
-                />
-                <SetRow
-                  name={match.awayTeam?.name ?? 'Away'}
-                  scores={match.sets.map((s) => s.away)}
-                  opp={match.sets.map((s) => s.home)}
-                  total={match.awaySetsWon}
-                  winner={match.winnerTeamId === match.awayTeamId}
-                />
-              </tbody>
-            </table>
+          <div className="mt-3">
+            <AppGrid<{
+              id: string;
+              name: string;
+              scores: number[];
+              opp: number[];
+              total: number | null | undefined;
+              winner: boolean;
+            }>
+              rows={[
+                {
+                  id: 'home',
+                  name: match.homeTeam?.name ?? 'Home',
+                  scores: match.sets.map((s) => s.home),
+                  opp: match.sets.map((s) => s.away),
+                  total: match.homeSetsWon,
+                  winner: match.winnerTeamId === match.homeTeamId,
+                },
+                {
+                  id: 'away',
+                  name: match.awayTeam?.name ?? 'Away',
+                  scores: match.sets.map((s) => s.away),
+                  opp: match.sets.map((s) => s.home),
+                  total: match.awaySetsWon,
+                  winner: match.winnerTeamId === match.awayTeamId,
+                },
+              ]}
+              getRowId={(row) => row.id}
+              getRowClass={(row) => (row.winner ? 'standings-advance-row' : undefined)}
+              columns={[
+                { headerName: 'Team', field: 'name', minWidth: 140, flex: 1, pinned: 'left' },
+                ...match.sets.map((_, i): ColDef<{
+                  id: string;
+                  name: string;
+                  scores: number[];
+                  opp: number[];
+                  total: number | null | undefined;
+                  winner: boolean;
+                }> => ({
+                  headerName: `Set ${i + 1}`,
+                  minWidth: 72,
+                  cellRenderer: (params: ICellRendererParams<{ scores: number[]; opp: number[] }>) => {
+                    const row = params.data;
+                    if (!row) return null;
+                    const score = row.scores[i] ?? 0;
+                    return (
+                      <span className={score > (row.opp[i] ?? 0) ? 'text-[var(--color-ok)]' : ''}>
+                        {score}
+                      </span>
+                    );
+                  },
+                })),
+                { headerName: 'Sets', minWidth: 72, valueGetter: (p) => p.data?.total ?? '—' },
+              ]}
+            />
           </div>
         )}
         {hasResult && match.reportedAt && (
@@ -685,34 +712,6 @@ function PhoneScoreCard({
   );
 }
 
-function SetRow({
-  name,
-  scores,
-  opp,
-  total,
-  winner,
-}: {
-  name: string;
-  scores: number[];
-  opp: number[];
-  total: number | null | undefined;
-  winner: boolean;
-}) {
-  return (
-    <tr className={winner ? 'font-semibold' : ''}>
-      <td className="py-1 pr-3">{name}</td>
-      {scores.map((s, i) => (
-        <td
-          key={i}
-          className={`px-2 py-1 text-center tabular-nums ${s > (opp[i] ?? 0) ? 'text-[var(--color-ok)]' : ''}`}
-        >
-          {s}
-        </td>
-      ))}
-      <td className="px-2 py-1 text-center font-bold tabular-nums">{total ?? '—'}</td>
-    </tr>
-  );
-}
 
 function AttachmentsSection({
   match,

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
 import { api } from '@/lib/api';
 import { adminCreateHref, isPlatformAdmin } from '@/lib/announce';
 import { useAuth } from '@/lib/auth';
@@ -111,28 +112,17 @@ export default function CircuitPage() {
             {data.table.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--color-muted)]">Points appear after a tournament in this circuit has standings.</p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
-              <table className="w-full max-w-xl text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
-                    <th className="py-2">#</th>
-                    <th>Name</th>
-                    <th>Events</th>
-                    <th>Pts</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.table.map((row, i) => (
-                    <tr key={row.name} className="border-b border-[var(--color-line)]">
-                      <td className="py-2">{i + 1}</td>
-                      <td>{row.name}</td>
-                      <td>{row.events}</td>
-                      <td>{row.points}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
+              <AppGrid
+                className="mt-4"
+                rows={data.table.map((row, i) => ({ ...row, rank: i + 1 }))}
+                getRowId={(row) => row.name}
+                columns={[
+                  { headerName: '#', field: 'rank', minWidth: 64, pinned: 'left' },
+                  { headerName: 'Name', field: 'name', minWidth: 160, flex: 1, pinned: 'left' },
+                  { headerName: 'Events', field: 'events', minWidth: 90 },
+                  { headerName: 'Pts', field: 'points', minWidth: 80 },
+                ]}
+              />
             )}
             <h2 className="font-display mt-10 text-2xl font-semibold">Tournaments</h2>
             <ul className="mt-3 space-y-3">

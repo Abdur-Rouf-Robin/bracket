@@ -21,6 +21,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Plus, Trash2, X } from 'lucide-react';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ICellRendererParams } from 'ag-grid-community';
 import type { TournamentSettings } from '@bracket/shared';
 import {
   DEFAULT_STANDINGS_COLUMNS,
@@ -837,49 +839,56 @@ export function StandingsSettingsPanel({
           ) : !adjustments.data?.length ? (
             <p className="text-xs text-[var(--color-muted)]">No adjustments yet.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-                  <th className="py-1.5">Team</th>
-                  <th className="py-1.5 text-right">Points</th>
-                  <th className="py-1.5">Reason</th>
-                  <th className="py-1.5">When</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {adjustments.data.map((a) => (
-                  <tr key={a.id} className="border-t border-[var(--color-line)]">
-                    <td className="py-1.5 font-medium">
-                      {a.team?.name ??
-                        tournament.teams.find((t) => t.id === a.teamId)?.name ??
-                        'Team'}
-                    </td>
-                    <td
-                      className={`py-1.5 text-right tabular-nums ${
-                        a.points > 0 ? 'text-emerald-600' : 'text-red-500'
-                      }`}
-                    >
-                      {a.points > 0 ? `+${a.points}` : a.points}
-                    </td>
-                    <td className="py-1.5 text-[var(--color-muted)]">{a.reason}</td>
-                    <td className="py-1.5 text-xs text-[var(--color-muted)]">
-                      {new Date(a.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="py-1.5 text-right">
+            <AppGrid<StandingAdjustment>
+              rows={adjustments.data}
+              getRowId={(a) => a.id}
+              columns={[
+                {
+                  headerName: 'Team',
+                  minWidth: 140,
+                  flex: 1,
+                  pinned: 'left',
+                  valueGetter: (p) =>
+                    p.data?.team?.name ??
+                    tournament.teams.find((t) => t.id === p.data?.teamId)?.name ??
+                    'Team',
+                },
+                {
+                  headerName: 'Points',
+                  minWidth: 90,
+                  cellRenderer: (params: ICellRendererParams<StandingAdjustment>) => {
+                    const points = params.data?.points ?? 0;
+                    return (
+                      <span className={points > 0 ? 'text-emerald-600' : 'text-red-500'}>
+                        {points > 0 ? `+${points}` : points}
+                      </span>
+                    );
+                  },
+                },
+                { headerName: 'Reason', field: 'reason', minWidth: 180, flex: 1 },
+                {
+                  headerName: 'When',
+                  minWidth: 120,
+                  valueGetter: (p) => (p.data ? new Date(p.data.createdAt).toLocaleDateString() : ''),
+                },
+                {
+                  headerName: '',
+                  minWidth: 70,
+                  sortable: false,
+                  cellRenderer: (params: ICellRendererParams<StandingAdjustment>) =>
+                    params.data ? (
                       <button
                         type="button"
                         className="text-[var(--color-muted)] hover:text-red-500"
-                        onClick={() => removeAdjustment.mutate(a.id)}
+                        onClick={() => removeAdjustment.mutate(params.data!.id)}
                         aria-label="Remove adjustment"
                       >
                         <Trash2 className="size-4" />
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    ) : null,
+                },
+              ]}
+            />
           )}
         </div>
       </section>

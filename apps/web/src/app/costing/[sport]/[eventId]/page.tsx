@@ -11,6 +11,8 @@ import { useBoardCopy } from '@/lib/board-copy';
 import { formatMoney, type DashboardRow, type FeatherCurrency, type FeatherDashboard } from '@/lib/feather';
 import { asLedgerSport } from '@/lib/ledger';
 import { useCricketCopy } from '@/lib/cricket-copy';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ICellRendererParams } from 'ag-grid-community';
 
 function balanceClass(amount: number) {
   if (amount > 0) return 'text-[var(--color-ok)]';
@@ -59,23 +61,24 @@ export default function LedgerDashboardPage() {
             {rows.length === 0 ? (
               <p className="text-sm text-[var(--color-muted)]">{copy.addPeopleHint}</p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]">
-                <table className="w-full min-w-[28rem] text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--color-line)] text-left text-xs text-[var(--color-muted)]">
-                      <th className="px-3 py-2">{copy.name}</th>
-                      <th className="px-2 py-2">{copy.money}</th>
-                      <th className="px-2 py-2">{copy.share}</th>
-                      <th className="px-2 py-2">{copy.balance}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <BalanceRow key={row.id} row={row} currency={currency} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <AppGrid<DashboardRow>
+                rows={rows}
+                getRowId={(row) => row.id}
+                columns={[
+                  { headerName: copy.name, field: 'name', minWidth: 140, flex: 1, pinned: 'left' },
+                  { headerName: copy.money, minWidth: 110, valueGetter: (p) => (p.data ? formatMoney(p.data.money[currency], currency) : '') },
+                  { headerName: copy.share, minWidth: 110, valueGetter: (p) => (p.data ? formatMoney(p.data.costing[currency], currency) : '') },
+                  {
+                    headerName: copy.balance,
+                    minWidth: 110,
+                    cellRenderer: (params: ICellRendererParams<DashboardRow>) => {
+                      if (!params.data) return null;
+                      const balance = params.data.balance[currency];
+                      return <span className={`font-semibold ${balanceClass(balance)}`}>{formatMoney(balance, currency)}</span>;
+                    },
+                  },
+                ]}
+              />
             )}
           </section>
         ))}
@@ -84,16 +87,3 @@ export default function LedgerDashboardPage() {
   );
 }
 
-function BalanceRow({ row, currency }: { row: DashboardRow; currency: FeatherCurrency }) {
-  const balance = row.balance[currency];
-  return (
-    <tr className="border-b border-[var(--color-line)]/60">
-      <td className="px-3 py-2 font-semibold">{row.name}</td>
-      <td className="px-2 py-2 font-mono">{formatMoney(row.money[currency], currency)}</td>
-      <td className="px-2 py-2 font-mono">{formatMoney(row.costing[currency], currency)}</td>
-      <td className={`px-2 py-2 font-mono font-semibold ${balanceClass(balance)}`}>
-        {formatMoney(balance, currency)}
-      </td>
-    </tr>
-  );
-}

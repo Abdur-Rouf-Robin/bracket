@@ -13,6 +13,8 @@ import { TournamentPasswordGate } from '@/components/tournament-password-gate';
 import { shouldHideBranding } from '@/components/sharing/brand-style';
 import { matchLabel, sortByRoundThenTime } from '@/components/sharing/match-label';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { Match, Team } from '@/lib/types';
 
 const SECTIONS = ['bracket', 'standings', 'matches', 'participants', 'schedule'] as const;
 type Section = (typeof SECTIONS)[number];
@@ -151,43 +153,33 @@ function MatchesTable({ tournament }: { tournament: Tournament }) {
   const rows = tournament.matches.filter((m) => !m.isBye).sort((a, b) => a.bracketSide.localeCompare(b.bracketSide) || a.round - b.round || a.position - b.position);
   if (!rows.length) return <p className="text-sm text-[var(--color-muted)]">No matches yet.</p>;
   return (
-    <div className="overflow-x-auto">
-    <table>
-      <thead><tr><th>Stage</th><th>Home</th><th>Score</th><th>Away</th><th>Status</th></tr></thead>
-      <tbody>
-        {rows.map((m) => (
-          <tr key={m.id}>
-            <td className="text-[var(--color-muted)]">{matchLabel(m, tournament)}</td>
-            <td className={m.winnerTeamId && m.winnerTeamId === m.homeTeamId ? 'font-semibold' : ''}>{m.homeTeam?.name ?? 'TBD'}</td>
-            <td className="font-mono">{m.status === 'COMPLETED' ? `${m.homeScore ?? 0} – ${m.awayScore ?? 0}` : '–'}</td>
-            <td className={m.winnerTeamId && m.winnerTeamId === m.awayTeamId ? 'font-semibold' : ''}>{m.awayTeam?.name ?? 'TBD'}</td>
-            <td className="text-[var(--color-muted)]">{m.status === 'COMPLETED' ? (m.isDraw ? 'Draw' : m.isForfeit ? 'Forfeit' : 'Final') : m.status.toLowerCase()}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    </div>
+    <AppGrid<Match>
+      rows={rows}
+      getRowId={(m) => m.id}
+      columns={[
+        { headerName: 'Stage', minWidth: 120, valueGetter: (p) => (p.data ? matchLabel(p.data, tournament) : '') },
+        { headerName: 'Home', minWidth: 140, flex: 1, valueGetter: (p) => p.data?.homeTeam?.name ?? 'TBD' },
+        { headerName: 'Score', minWidth: 90, valueGetter: (p) => (p.data?.status === 'COMPLETED' ? `${p.data.homeScore ?? 0} – ${p.data.awayScore ?? 0}` : '–') },
+        { headerName: 'Away', minWidth: 140, flex: 1, valueGetter: (p) => p.data?.awayTeam?.name ?? 'TBD' },
+        { headerName: 'Status', minWidth: 110, valueGetter: (p) => p.data ? (p.data.status === 'COMPLETED' ? (p.data.isDraw ? 'Draw' : p.data.isForfeit ? 'Forfeit' : 'Final') : p.data.status.toLowerCase()) : '' },
+      ]}
+    />
   );
 }
 
 function ParticipantsTable({ tournament }: { tournament: Tournament }) {
   const teams = [...tournament.teams].sort((a, b) => (a.seed ?? 999) - (b.seed ?? 999) || a.name.localeCompare(b.name));
   return (
-    <div className="overflow-x-auto">
-    <table>
-      <thead><tr><th>#</th><th>Name</th><th>Group</th><th>Players</th></tr></thead>
-      <tbody>
-        {teams.map((t, i) => (
-          <tr key={t.id}>
-            <td className="font-mono text-[var(--color-muted)]">{t.seed ?? i + 1}</td>
-            <td className="font-semibold">{t.name}</td>
-            <td>{tournament.groups.find((g) => g.id === t.groupId)?.name ?? ''}</td>
-            <td className="text-[var(--color-muted)]">{(t.players ?? []).map((p) => p.name).join(', ')}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    </div>
+    <AppGrid<Team>
+      rows={teams}
+      getRowId={(t) => t.id}
+      columns={[
+        { headerName: '#', minWidth: 64, valueGetter: (p) => p.data?.seed ?? (p.node?.rowIndex != null ? p.node.rowIndex + 1 : '') },
+        { headerName: 'Name', minWidth: 150, flex: 1, valueGetter: (p) => p.data?.name ?? '' },
+        { headerName: 'Group', minWidth: 120, valueGetter: (p) => tournament.groups.find((g) => g.id === p.data?.groupId)?.name ?? '' },
+        { headerName: 'Players', minWidth: 180, flex: 1, valueGetter: (p) => (p.data?.players ?? []).map((player) => player.name).join(', ') },
+      ]}
+    />
   );
 }
 
@@ -195,24 +187,16 @@ function ScheduleTable({ tournament }: { tournament: Tournament }) {
   const rows = sortByRoundThenTime(tournament.matches.filter((m) => !m.isBye && m.scheduledAt));
   if (!rows.length) return <p className="text-sm text-[var(--color-muted)]">No scheduled matches.</p>;
   return (
-    <div className="overflow-x-auto">
-    <table>
-      <thead><tr><th>Date</th><th>Time</th><th>Station</th><th>Match</th><th>Stage</th></tr></thead>
-      <tbody>
-        {rows.map((m) => {
-          const d = new Date(m.scheduledAt!);
-          return (
-            <tr key={m.id}>
-              <td>{d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</td>
-              <td className="font-mono">{d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-              <td>{m.stationRef?.name ?? m.station ?? ''}</td>
-              <td>{m.homeTeam?.name ?? 'TBD'} vs {m.awayTeam?.name ?? 'TBD'}</td>
-              <td className="text-[var(--color-muted)]">{matchLabel(m, tournament)}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-    </div>
+    <AppGrid<Match>
+      rows={rows}
+      getRowId={(m) => m.id}
+      columns={[
+        { headerName: 'Date', minWidth: 130, valueGetter: (p) => p.data?.scheduledAt ? new Date(p.data.scheduledAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '' },
+        { headerName: 'Time', minWidth: 90, valueGetter: (p) => p.data?.scheduledAt ? new Date(p.data.scheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '' },
+        { headerName: 'Station', minWidth: 110, valueGetter: (p) => p.data?.stationRef?.name ?? p.data?.station ?? '' },
+        { headerName: 'Match', minWidth: 180, flex: 1, valueGetter: (p) => `${p.data?.homeTeam?.name ?? 'TBD'} vs ${p.data?.awayTeam?.name ?? 'TBD'}` },
+        { headerName: 'Stage', minWidth: 120, valueGetter: (p) => (p.data ? matchLabel(p.data, tournament) : '') },
+      ]}
+    />
   );
 }

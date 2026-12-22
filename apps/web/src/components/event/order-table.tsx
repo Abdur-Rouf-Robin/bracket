@@ -13,6 +13,8 @@ import { useAuth } from '@/lib/auth';
 import type { EventOrderRow } from './event-types';
 import { fmtInTz } from './event-utils';
 import { OrderStatusBadge } from './status-badge';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 
 export function OrderTable({
   eventId,
@@ -114,138 +116,138 @@ export function OrderTable({
         </Button>
       </div>
 
-      <div className="panel-card overflow-x-auto rounded-2xl">
-        <table className="w-full min-w-[820px] text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-            <tr className="border-b border-[var(--color-line)]">
-              <th className="px-4 py-3">Code</th>
-              <th className="px-4 py-3">Buyer</th>
-              <th className="px-4 py-3">Ticket</th>
-              <th className="px-4 py-3 text-right">Qty</th>
-              <th className="px-4 py-3 text-right">Amount</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Checked in</th>
-              <th className="px-4 py-3">Placed</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && (
-              <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-[var(--color-muted)]">
-                  Loading orders…
-                </td>
-              </tr>
-            )}
-            {!isLoading && orders.length === 0 && (
-              <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-[var(--color-muted)]">
-                  No orders yet.
-                </td>
-              </tr>
-            )}
-            {orders.map((o) => (
-              <tr key={o.id} className="border-b border-[var(--color-line)]/60 last:border-0 hover:bg-[var(--color-surface)]/60">
-                <td className="px-4 py-3 font-mono text-[13px] font-semibold tracking-wider text-[var(--color-ink)]">
-                  {o.code}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-medium text-[var(--color-ink)]">{o.buyerName}</div>
-                  <div className="text-xs text-[var(--color-muted)]">{o.buyerEmail}</div>
-                </td>
-                <td className="px-4 py-3 text-[var(--color-ink)]">{o.ticket?.name ?? '—'}</td>
-                <td className="px-4 py-3 text-right text-[var(--color-ink)]">{o.quantity}</td>
-                <td className="px-4 py-3 text-right text-[var(--color-ink)]">
-                  {formatMoney(o.amountCents, o.currency)}
-                </td>
-                <td className="px-4 py-3">
-                  <OrderStatusBadge status={o.status} />
-                </td>
-                <td className="px-4 py-3 text-xs text-[var(--color-muted)]">
-                  {o.checkedInAt ? (
-                    <span className="inline-flex items-center gap-1 text-[var(--color-ok)]">
-                      <CheckCircle2 className="size-3.5" />
-                      {fmtInTz(o.checkedInAt, timezone, 'MMM d, h:mm a')}
-                    </span>
-                  ) : (
-                    '—'
+      <AppGrid<EventOrderRow>
+        rows={orders}
+        getRowId={(o) => o.id}
+        loading={isLoading}
+        emptyMessage="No orders yet."
+        rowHeight={64}
+        columns={[
+          { headerName: 'Code', field: 'code', minWidth: 120, pinned: 'left' },
+          {
+            headerName: 'Buyer',
+            minWidth: 180,
+            flex: 1,
+            pinned: 'left',
+            cellRenderer: (params: ICellRendererParams<EventOrderRow>) => {
+              const o = params.data;
+              if (!o) return null;
+              return (
+                <span>
+                  <span className="block font-medium text-[var(--color-ink)]">{o.buyerName}</span>
+                  <span className="block text-xs text-[var(--color-muted)]">{o.buyerEmail}</span>
+                </span>
+              );
+            },
+          },
+          { headerName: 'Ticket', minWidth: 130, valueGetter: (p) => p.data?.ticket?.name ?? '—' },
+          { headerName: 'Qty', field: 'quantity', minWidth: 70 },
+          { headerName: 'Amount', minWidth: 110, valueGetter: (p) => (p.data ? formatMoney(p.data.amountCents, p.data.currency) : '') },
+          {
+            headerName: 'Status',
+            minWidth: 110,
+            cellRenderer: (params: ICellRendererParams<EventOrderRow>) =>
+              params.data ? <OrderStatusBadge status={params.data.status} /> : null,
+          },
+          {
+            headerName: 'Checked in',
+            minWidth: 150,
+            cellRenderer: (params: ICellRendererParams<EventOrderRow>) => {
+              const o = params.data;
+              if (!o) return null;
+              return o.checkedInAt ? (
+                <span className="inline-flex items-center gap-1 text-[var(--color-ok)]">
+                  <CheckCircle2 className="size-3.5" />
+                  {fmtInTz(o.checkedInAt, timezone, 'MMM d, h:mm a')}
+                </span>
+              ) : (
+                '—'
+              );
+            },
+          },
+          {
+            headerName: 'Placed',
+            minWidth: 140,
+            valueGetter: (p) => (p.data ? fmtInTz(p.data.createdAt, timezone, 'MMM d, h:mm a') : ''),
+          },
+          {
+            headerName: 'Actions',
+            minWidth: 220,
+            sortable: false,
+            cellRenderer: (params: ICellRendererParams<EventOrderRow>) => {
+              const o = params.data;
+              if (!o) return null;
+              return (
+                <div className="flex flex-wrap justify-end gap-1">
+                  {o.status === 'PENDING' && o.stripeSessionId && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="px-2 py-1 text-xs"
+                      disabled={verify.isPending}
+                      onClick={() => verify.mutate(o.id)}
+                    >
+                      Verify payment
+                    </Button>
                   )}
-                </td>
-                <td className="px-4 py-3 text-xs text-[var(--color-muted)]">
-                  {fmtInTz(o.createdAt, timezone, 'MMM d, h:mm a')}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-wrap justify-end gap-1">
-                    {o.status === 'PENDING' && o.stripeSessionId && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="px-2 py-1 text-xs"
-                        disabled={verify.isPending}
-                        onClick={() => verify.mutate(o.id)}
-                      >
-                        Verify payment
-                      </Button>
-                    )}
-                    {o.status === 'PENDING' && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="px-2 py-1 text-xs"
-                        disabled={updateStatus.isPending}
-                        onClick={() => updateStatus.mutate({ orderId: o.id, next: 'PAID' })}
-                      >
-                        Mark paid
-                      </Button>
-                    )}
-                    {o.status === 'PAID' && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="px-2 py-1 text-xs"
-                        disabled={updateStatus.isPending}
-                        onClick={() => {
-                          if (confirm(`Mark order ${o.code} as refunded?`)) {
-                            updateStatus.mutate({ orderId: o.id, next: 'REFUNDED' });
-                          }
-                        }}
-                      >
-                        Refund
-                      </Button>
-                    )}
-                    {(o.status === 'PAID' || o.status === 'PENDING') && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="px-2 py-1 text-xs text-[var(--color-danger)]"
-                        disabled={updateStatus.isPending}
-                        onClick={() => {
-                          if (confirm(`Cancel order ${o.code}?`)) {
-                            updateStatus.mutate({ orderId: o.id, next: 'CANCELLED' });
-                          }
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    )}
-                    {o.checkedInAt && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="px-2 py-1 text-xs"
-                        disabled={undoCheckIn.isPending}
-                        onClick={() => undoCheckIn.mutate(o.id)}
-                      >
-                        Undo check-in
-                      </Button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  {o.status === 'PENDING' && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="px-2 py-1 text-xs"
+                      disabled={updateStatus.isPending}
+                      onClick={() => updateStatus.mutate({ orderId: o.id, next: 'PAID' })}
+                    >
+                      Mark paid
+                    </Button>
+                  )}
+                  {o.status === 'PAID' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="px-2 py-1 text-xs"
+                      disabled={updateStatus.isPending}
+                      onClick={() => {
+                        if (confirm(`Mark order ${o.code} as refunded?`)) {
+                          updateStatus.mutate({ orderId: o.id, next: 'REFUNDED' });
+                        }
+                      }}
+                    >
+                      Refund
+                    </Button>
+                  )}
+                  {(o.status === 'PAID' || o.status === 'PENDING') && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="px-2 py-1 text-xs text-[var(--color-danger)]"
+                      disabled={updateStatus.isPending}
+                      onClick={() => {
+                        if (confirm(`Cancel order ${o.code}?`)) {
+                          updateStatus.mutate({ orderId: o.id, next: 'CANCELLED' });
+                        }
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                  {o.checkedInAt && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="px-2 py-1 text-xs"
+                      disabled={undoCheckIn.isPending}
+                      onClick={() => undoCheckIn.mutate(o.id)}
+                    >
+                      Undo check-in
+                    </Button>
+                  )}
+                </div>
+              );
+            },
+          },
+        ] satisfies ColDef<EventOrderRow>[]}
+      />
       <p className="text-xs text-[var(--color-muted)]">
         Showing {orders.length} order{orders.length === 1 ? '' : 's'}.
       </p>

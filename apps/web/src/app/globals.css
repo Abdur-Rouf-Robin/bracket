@@ -251,60 +251,31 @@ button:disabled,
   content: none;
 }
 
-.standings-table th,
-.standings-table td {
-  white-space: nowrap;
+.app-grid {
+  width: 100%;
+  max-width: 100%;
 }
 
-  .standings-table [data-col="TEAM"] {
-    white-space: nowrap;
-    min-width: 8.5rem;
-  }
+.app-grid .ag-root-wrapper {
+  border-color: var(--color-line);
+}
 
-@media (max-width: 639px) {
-  .standings-table th,
-  .standings-table td {
-    padding: 0.5rem 0.5rem;
-    font-size: 0.8125rem;
-  }
+.app-grid .ag-body-horizontal-scroll,
+.app-grid .ag-body-horizontal-scroll-viewport,
+.app-grid .ag-center-cols-viewport {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
 
-  .standings-table [data-col="DRAWS"],
-  .standings-table [data-col="SCORE_FOR"],
-  .standings-table [data-col="SCORE_AGAINST"],
-  .standings-table [data-col="SCORE_DIFF"],
-  .standings-table [data-col="TOTAL_DESTRUCTION"],
-  .standings-table [data-col="HOME"],
-  .standings-table [data-col="AWAY"],
-  .standings-table [data-col="SETS"],
-  .standings-table [data-col="BUCHHOLZ"],
-  .standings-table [data-col="FAIR_PLAY"],
-  .standings-table [data-col="FORM"],
-  .standings-table [data-col="ADJUSTMENTS"],
-  .standings-table [data-col="NET_RUN_RATE"] {
-    display: none;
+@media print {
+  .app-grid .sm\:hidden {
+    display: none !important;
   }
+}
 
-  .mvp-table th:nth-child(3),
-  .mvp-table td:nth-child(3),
-  .mvp-table th:nth-child(n+6),
-  .mvp-table td:nth-child(n+6) {
-    display: none;
-  }
-
-  .standings-table [data-col="RANK"],
-  .standings-table [data-col="TEAM"] {
-    position: sticky;
-    background: var(--color-card);
-    z-index: 1;
-  }
-
-  .standings-table [data-col="RANK"] {
-    left: 0;
-  }
-
-  .standings-table [data-col="TEAM"] {
-    left: 2.25rem;
-  }
+.standings-advance-row {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
 }
 
 @media (min-width: 640px) {

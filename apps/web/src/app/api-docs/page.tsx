@@ -11,6 +11,7 @@ import {
 import { API_URL } from '@/lib/api';
 import { MarketingShell, SectionHeading } from '@/components/marketing/marketing-shell';
 import { Button } from '@/components/ui/button';
+import { ApiDocsErrorsGrid } from '@/components/api-docs-errors-grid';
 
 export const metadata: Metadata = {
   title: 'API docs',
@@ -241,46 +242,17 @@ export default function ApiDocsPage() {
               Validation failures may add <code className="font-mono text-[var(--color-ink)]">details</code>.
             </p>
             <Code>{`{\n  "error": {\n    "code": "not_found",\n    "message": "Tournament not found"\n  }\n}`}</Code>
-            <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--color-line)]">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[var(--color-surface)] text-xs uppercase tracking-wide text-[var(--color-muted)]">
-                  <tr>
-                    <th className="px-3 py-2 font-semibold">Code</th>
-                    <th className="px-3 py-2 font-semibold">When</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-line)] text-[var(--color-muted)]">
-                  <tr>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-ink)]">unauthorized</td>
-                    <td className="px-3 py-2">Missing API key</td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-ink)]">invalid_api_key</td>
-                    <td className="px-3 py-2">Unknown or revoked key</td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-ink)]">insufficient_scope</td>
-                    <td className="px-3 py-2">Write endpoint called with a read-only key</td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-ink)]">forbidden / owner_only</td>
-                    <td className="px-3 py-2">You do not manage this tournament (start is owner-only)</td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-ink)]">not_found</td>
-                    <td className="px-3 py-2">Unknown id — or a private event you cannot see</td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-ink)]">rate_limited</td>
-                    <td className="px-3 py-2">{PUBLIC_API_RATE_LIMIT_PER_MINUTE} requests per minute per key</td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 font-mono text-xs text-[var(--color-ink)]">validation_error</td>
-                    <td className="px-3 py-2">Body failed schema checks</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <ApiDocsErrorsGrid
+              rows={[
+                { code: 'unauthorized', when: 'Missing API key' },
+                { code: 'invalid_api_key', when: 'Unknown or revoked key' },
+                { code: 'insufficient_scope', when: 'Write endpoint called with a read-only key' },
+                { code: 'forbidden / owner_only', when: 'You do not manage this tournament (start is owner-only)' },
+                { code: 'not_found', when: 'Unknown id — or a private event you cannot see' },
+                { code: 'rate_limited', when: `${PUBLIC_API_RATE_LIMIT_PER_MINUTE} requests per minute per key` },
+                { code: 'validation_error', when: 'Body failed schema checks' },
+              ]}
+            />
           </section>
 
           <section id="webhooks" className="scroll-mt-28 space-y-4">

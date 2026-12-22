@@ -14,6 +14,8 @@ import { TournamentPasswordGate } from '@/components/tournament-password-gate';
 import { TournamentBrandStyle } from '@/components/sharing/brand-style';
 import { CopyButton, webOrigin } from '@/components/sharing/panel-kit';
 import { findChampion } from '@/components/symmetrical-bracket/use-bracket-layout';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 
 type Placement = { rank: number; team: Team; detail?: string };
 
@@ -78,26 +80,31 @@ export default function ResultsPage() {
             )}
 
             {placements.length > 0 ? (
-              <section className="gaming-card mt-8 overflow-x-auto rounded-2xl">
-                <table className="w-full min-w-[20rem] text-sm">
-                  <thead className="bg-[var(--color-surface)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-                    <tr><th className="px-4 py-2">Place</th><th className="px-4 py-2">Participant</th><th className="px-4 py-2 text-right">Record</th></tr>
-                  </thead>
-                  <tbody>
-                    {placements.map((p) => (
-                      <tr key={p.team.id} className="border-t border-[var(--color-line)]">
-                        <td className="px-4 py-2 font-mono">{ordinal(p.rank)}</td>
-                        <td className="px-4 py-2">
+              <section className="mt-8">
+                <AppGrid<Placement>
+                  rows={placements}
+                  getRowId={(p) => p.team.id}
+                  columns={[
+                    { headerName: 'Place', minWidth: 90, pinned: 'left', valueGetter: (p) => (p.data ? ordinal(p.data.rank) : '') },
+                    {
+                      headerName: 'Participant',
+                      minWidth: 180,
+                      flex: 1,
+                      pinned: 'left',
+                      cellRenderer: (params: ICellRendererParams<Placement>) => {
+                        const p = params.data;
+                        if (!p) return null;
+                        return (
                           <span className="flex items-center gap-2">
                             {p.team.logoUrl && <img src={p.team.logoUrl} alt="" className="h-6 w-6 rounded object-cover" />}
                             <span className="font-medium">{p.team.name}</span>
                           </span>
-                        </td>
-                        <td className="px-4 py-2 text-right text-[var(--color-muted)]">{p.detail ?? ''}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        );
+                      },
+                    },
+                    { headerName: 'Record', minWidth: 140, valueGetter: (p) => p.data?.detail ?? '' },
+                  ] satisfies ColDef<Placement>[]}
+                />
               </section>
             ) : (
               <p className="rounded-xl border border-dashed border-[var(--color-line)] p-8 text-center text-[var(--color-muted)]">No results yet.</p>

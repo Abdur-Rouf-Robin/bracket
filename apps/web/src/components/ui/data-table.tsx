@@ -1,5 +1,8 @@
-import { cn } from '@/lib/utils';
-import type { ReactNode } from 'react';
+'use client';
+
+import { useMemo, type ReactNode } from 'react';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
+import { AppGrid } from './app-grid';
 import { Skeleton } from './skeleton';
 
 export type Column<T> = {
@@ -11,13 +14,7 @@ export type Column<T> = {
   hideBelow?: 'sm' | 'md' | 'lg';
 };
 
-const HIDE_CLASS: Record<NonNullable<Column<unknown>['hideBelow']>, string> = {
-  sm: 'hidden sm:table-cell',
-  md: 'hidden md:table-cell',
-  lg: 'hidden lg:table-cell',
-};
-
-export function DataTable<T>({
+export function DataTable<T extends object>({
   columns,
   rows,
   rowKey,
@@ -36,79 +33,47 @@ export function DataTable<T>({
   dense?: boolean;
   onRowClick?: (row: T) => void;
 }) {
-  const pad = dense ? 'px-3 py-2' : 'px-4 py-3';
-  return (
-    <div className={cn('card max-w-full overflow-hidden', className)}>
-      <div className="max-w-full overflow-x-auto">
-        <table className="w-full min-w-full text-sm">
-          <thead className="bg-[var(--color-surface)] text-xs uppercase tracking-wide text-[var(--color-muted)]">
-            <tr>
-              {columns.map((c) => (
-                <th
-                  key={c.id}
-                  scope="col"
-                  className={cn(
-                    pad,
-                    'font-semibold',
-                    c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left',
-                    c.hideBelow && HIDE_CLASS[c.hideBelow],
-                    c.className,
-                  )}
-                >
-                  {c.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--color-line)]">
-            {loading &&
-              Array.from({ length: 4 }).map((_, i) => (
-                <tr key={`sk-${i}`}>
-                  {columns.map((c) => (
-                    <td key={c.id} className={cn(pad, c.hideBelow && HIDE_CLASS[c.hideBelow])}>
-                      <Skeleton className="h-4 w-3/4" />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            {!loading && rows.length === 0 && (
-              <tr>
-                <td
-                  colSpan={columns.length}
-                  className="px-4 py-10 text-center text-sm text-[var(--color-muted)]"
-                >
-                  {emptyMessage}
-                </td>
-              </tr>
-            )}
-            {!loading &&
-              rows.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={cn(
-                    'transition hover:bg-[var(--color-surface)]',
-                    onRowClick && 'cursor-pointer',
-                  )}
-                >
-                  {columns.map((c) => (
-                    <td
-                      key={c.id}
-                      className={cn(
-                        pad,
-                        c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left',
-                        c.hideBelow && HIDE_CLASS[c.hideBelow],
-                        c.className,
-                      )}
-                    >
-                      {c.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-          </tbody>
-        </table>
+  const columnDefs = useMemo<ColDef<T>[]>(
+    () =>
+      columns.map((column) => ({
+        colId: column.id,
+        headerName: typeof column.header === 'string' ? column.header : column.id,
+        minWidth: column.id === 'actions' ? 96 : 110,
+        flex: column.id === 'actions' ? 0 : 1,
+        sortable: column.id !== 'actions',
+        cellRenderer: (params: ICellRendererParams<T>) =>
+          params.data ? column.cell(params.data) : null,
+        cellStyle: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent:
+            column.align === 'right' ? 'flex-end' : column.align === 'center' ? 'center' : 'flex-start',
+        },
+      })),
+    [columns],
+  );
+
+  if (loading) {
+    return (
+      <div className={className}>
+        <div className="space-y-2 rounded-xl border border-[var(--color-line)] p-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-full" />
+          ))}
+        </div>
       </div>
-    </div>
+    );
+  }
+
+  return (
+    <AppGrid
+      className={className}
+      rows={rows}
+      columns={columnDefs}
+      getRowId={rowKey}
+      emptyMessage={emptyMessage}
+      onRowClick={onRowClick}
+      rowHeight={dense ? 40 : 48}
+    />
   );
 }

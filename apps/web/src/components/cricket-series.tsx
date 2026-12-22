@@ -8,6 +8,8 @@ import { CricketScoreboardPanel } from '@/components/cricket-scoreboard';
 import { LiveListingButton } from '@/components/live-listing-button';
 import { OpenCosting } from '@/components/open-costing';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ICellRendererParams } from 'ag-grid-community';
 import { localizeCricketResult, seriesCount, useCricketCopy } from '@/lib/cricket-copy';
 import type {
   SeriesBattingRow,
@@ -225,38 +227,22 @@ export function CricketSeries({
           {event.table.length === 0 ? (
             <p className="mt-2 text-sm text-[var(--color-muted)]">{copy.pointsEmpty}</p>
           ) : (
-            <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)]">
-              <table className="w-full min-w-[44rem] text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--color-line)] text-left text-xs text-[var(--color-muted)]">
-                    <th className="px-3 py-2">{copy.team}</th>
-                    <th className="px-2 py-2">{copy.played}</th>
-                    <th className="px-2 py-2">{copy.won}</th>
-                    <th className="px-2 py-2">{copy.lost}</th>
-                    <th className="px-2 py-2">{copy.tied}</th>
-                    <th className="px-2 py-2">{copy.pts}</th>
-                    <th className="px-2 py-2">{copy.nrr}</th>
-                    <th className="px-2 py-2">{copy.winRrr}</th>
-                    <th className="px-2 py-2">{copy.lossRrr}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {event.table.map((row) => (
-                    <tr key={row.team} className="border-b border-[var(--color-line)]/60">
-                      <td className="px-3 py-2 font-semibold">{row.team}</td>
-                      <td className="px-2 py-2 font-mono">{row.played}</td>
-                      <td className="px-2 py-2 font-mono">{row.won}</td>
-                      <td className="px-2 py-2 font-mono">{row.lost}</td>
-                      <td className="px-2 py-2 font-mono">{row.tied}</td>
-                      <td className="px-2 py-2 font-mono font-semibold">{row.points}</td>
-                      <td className="px-2 py-2 font-mono">{row.nrr == null ? '—' : row.nrr.toFixed(3)}</td>
-                      <td className="px-2 py-2 font-mono">{row.winRrr == null ? '—' : row.winRrr.toFixed(2)}</td>
-                      <td className="px-2 py-2 font-mono">{row.lossRrr == null ? '—' : row.lossRrr.toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AppGrid<SeriesTeamRow>
+              className="mt-2"
+              rows={event.table}
+              getRowId={(row) => row.team}
+              columns={[
+                { headerName: copy.team, field: 'team', minWidth: 140, flex: 1, pinned: 'left' },
+                { headerName: copy.played, field: 'played', minWidth: 80 },
+                { headerName: copy.won, field: 'won', minWidth: 80 },
+                { headerName: copy.lost, field: 'lost', minWidth: 80 },
+                { headerName: copy.tied, field: 'tied', minWidth: 80 },
+                { headerName: copy.pts, field: 'points', minWidth: 80 },
+                { headerName: copy.nrr, minWidth: 90, valueGetter: (p) => (p.data?.nrr == null ? '—' : p.data.nrr.toFixed(3)) },
+                { headerName: copy.winRrr, minWidth: 100, valueGetter: (p) => (p.data?.winRrr == null ? '—' : p.data.winRrr.toFixed(2)) },
+                { headerName: copy.lossRrr, minWidth: 100, valueGetter: (p) => (p.data?.lossRrr == null ? '—' : p.data.lossRrr.toFixed(2)) },
+              ]}
+            />
           )}
         </section>
 
@@ -319,44 +305,35 @@ export function CricketSeries({
           {event.batting.length === 0 ? (
             <p className="mt-2 text-sm text-[var(--color-muted)]">{copy.battingEmpty}</p>
           ) : (
-            <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)]">
-              <table className="w-full min-w-[40rem] text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--color-line)] text-left text-xs text-[var(--color-muted)]">
-                    <th className="px-3 py-2">{copy.player}</th>
-                    <th className="px-2 py-2">{copy.inns}</th>
-                    <th className="px-2 py-2">{copy.runs}</th>
-                    <th className="px-2 py-2">{copy.highScore}</th>
-                    <th className="px-2 py-2">{copy.average}</th>
-                    <th className="px-2 py-2">{copy.strikeRate}</th>
-                    <th className="px-2 py-2">{copy.fours}</th>
-                    <th className="px-2 py-2">{copy.sixes}</th>
-                    <th className="px-2 py-2">{copy.ducks}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {event.batting.map((row) => (
-                    <tr key={`${row.team}-${row.playerName}`} className="border-b border-[var(--color-line)]/60">
-                      <td className="px-3 py-2">
-                        <span className="font-semibold">{row.playerName}</span>
-                        <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{row.team}</span>
-                      </td>
-                      <td className="px-2 py-2 font-mono">{row.inns}</td>
-                      <td className="px-2 py-2 font-mono">{row.runs}</td>
-                      <td className="px-2 py-2 font-mono">
-                        {row.highScore}
-                        {row.highScoreNotOut ? '*' : ''}
-                      </td>
-                      <td className="px-2 py-2 font-mono">{row.average == null ? '—' : row.average.toFixed(2)}</td>
-                      <td className="px-2 py-2 font-mono">{row.strikeRate.toFixed(2)}</td>
-                      <td className="px-2 py-2 font-mono">{row.fours}</td>
-                      <td className="px-2 py-2 font-mono">{row.sixes}</td>
-                      <td className="px-2 py-2 font-mono">{row.ducks}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AppGrid<SeriesBattingRow>
+              className="mt-2"
+              rows={event.batting}
+              getRowId={(row) => `${row.team}-${row.playerName}`}
+              rowHeight={52}
+              columns={[
+                {
+                  headerName: copy.player,
+                  minWidth: 150,
+                  flex: 1,
+                  pinned: 'left',
+                  cellRenderer: (params: ICellRendererParams<SeriesBattingRow>) =>
+                    params.data ? (
+                      <span>
+                        <span className="font-semibold">{params.data.playerName}</span>
+                        <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{params.data.team}</span>
+                      </span>
+                    ) : null,
+                },
+                { headerName: copy.inns, field: 'inns', minWidth: 70 },
+                { headerName: copy.runs, field: 'runs', minWidth: 70 },
+                { headerName: copy.highScore, minWidth: 80, valueGetter: (p) => (p.data ? `${p.data.highScore}${p.data.highScoreNotOut ? '*' : ''}` : '') },
+                { headerName: copy.average, minWidth: 90, valueGetter: (p) => (p.data?.average == null ? '—' : p.data.average.toFixed(2)) },
+                { headerName: copy.strikeRate, minWidth: 90, valueGetter: (p) => p.data?.strikeRate.toFixed(2) ?? '' },
+                { headerName: copy.fours, field: 'fours', minWidth: 70 },
+                { headerName: copy.sixes, field: 'sixes', minWidth: 70 },
+                { headerName: copy.ducks, field: 'ducks', minWidth: 70 },
+              ]}
+            />
           )}
         </section>
 
@@ -365,33 +342,31 @@ export function CricketSeries({
           {event.bowling.length === 0 ? (
             <p className="mt-2 text-sm text-[var(--color-muted)]">{copy.bowlingEmpty}</p>
           ) : (
-            <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)]">
-              <table className="w-full min-w-[32rem] text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--color-line)] text-left text-xs text-[var(--color-muted)]">
-                    <th className="px-3 py-2">{copy.player}</th>
-                    <th className="px-2 py-2">{copy.overs}</th>
-                    <th className="px-2 py-2">{copy.runs}</th>
-                    <th className="px-2 py-2">{copy.wickets}</th>
-                    <th className="px-2 py-2">{copy.economy}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {event.bowling.map((row) => (
-                    <tr key={`${row.team}-${row.playerName}`} className="border-b border-[var(--color-line)]/60">
-                      <td className="px-3 py-2">
-                        <span className="font-semibold">{row.playerName}</span>
-                        <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{row.team}</span>
-                      </td>
-                      <td className="px-2 py-2 font-mono">{row.overs}</td>
-                      <td className="px-2 py-2 font-mono">{row.runs}</td>
-                      <td className="px-2 py-2 font-mono">{row.wickets}</td>
-                      <td className="px-2 py-2 font-mono">{row.economy.toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AppGrid<SeriesBowlingRow>
+              className="mt-2"
+              rows={event.bowling}
+              getRowId={(row) => `${row.team}-${row.playerName}`}
+              rowHeight={52}
+              columns={[
+                {
+                  headerName: copy.player,
+                  minWidth: 150,
+                  flex: 1,
+                  pinned: 'left',
+                  cellRenderer: (params: ICellRendererParams<SeriesBowlingRow>) =>
+                    params.data ? (
+                      <span>
+                        <span className="font-semibold">{params.data.playerName}</span>
+                        <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{params.data.team}</span>
+                      </span>
+                    ) : null,
+                },
+                { headerName: copy.overs, field: 'overs', minWidth: 80 },
+                { headerName: copy.runs, field: 'runs', minWidth: 70 },
+                { headerName: copy.wickets, field: 'wickets', minWidth: 90 },
+                { headerName: copy.economy, minWidth: 90, valueGetter: (p) => p.data?.economy.toFixed(2) ?? '' },
+              ]}
+            />
           )}
         </section>
       </main>

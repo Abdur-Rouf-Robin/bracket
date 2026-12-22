@@ -5,28 +5,13 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import * as Dialog from '@radix-ui/react-dialog';
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  arrayMove,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 import {
   ArrowUpCircle,
   Check,
   ChevronDown,
   ChevronRight,
   Download,
-  GripVertical,
   Plus,
   RefreshCw,
   Search,
@@ -41,6 +26,7 @@ import { API_URL, api } from '@/lib/api';
 import type { Tournament } from '@/lib/types';
 import type { Registration } from '@/lib/types-platform';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
 import { Input } from '@/components/ui/input';
 import { RegistrationSettingsPanel } from '@/components/registrations/registration-settings-panel';
 import {
@@ -450,12 +436,24 @@ type RowActions = {
   busy: boolean;
 };
 
+type RegistrationGridContext = {
+  fields: RegistrationFieldDef[];
+  status: RegistrationStatusValue | 'ALL';
+  selected: Set<string>;
+  setSelected: (s: Set<string>) => void;
+  expandedId: string | null;
+  setExpandedId: (id: string | null) => void;
+  waitlist?: boolean;
+} & RowActions;
+
 function RegistrationsTable({
   rows,
   fields,
   status,
   selected,
   setSelected,
+  waitlist,
+  onReorder,
   ...actions
 }: {
   rows: Registration[];
@@ -463,14 +461,56 @@ function RegistrationsTable({
   status: RegistrationStatusValue | 'ALL';
   selected: Set<string>;
   setSelected: (s: Set<string>) => void;
+  waitlist?: boolean;
+  onReorder?: (ids: string[]) => void;
 } & RowActions) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const expanded = rows.find((r) => r.id === expandedId) ?? null;
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]">
-      <table className="w-full min-w-[820px] text-left text-sm">
-        <thead className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/60 text-xs uppercase tracking-wide text-[var(--color-muted)]">
-          <tr>
-            <th className="w-8 px-3 py-2.5">
+    <div className="space-y-3">
+      {waitlist && (
+        <p className="text-xs text-[var(--color-muted)]">
+          Drag rows to change waitlist order. The top entry is promoted first.
+        </p>
+      )}
+      <AppGrid<Registration>
+        rows={rows}
+        getRowId={(r) => r.id}
+        rowHeight={72}
+        rowDragManaged={!!waitlist}
+        onRowDragEnd={
+          waitlist && onReorder
+            ? (event) => {
+                const ids: string[] = [];
+                event.api.forEachNode((node) => {
+                  if (node.data) ids.push(node.data.id);
+                });
+                onReorder(ids);
+              }
+            : undefined
+        }
+        context={{
+          fields,
+          status,
+          selected,
+          setSelected,
+          expandedId,
+          setExpandedId,
+          waitlist,
+          ...actions,
+        } satisfies RegistrationGridContext}
+        columns={[
+          ...(waitlist
+            ? ([{ headerName: '#', rowDrag: true, minWidth: 72, pinned: 'left', valueGetter: (p) => p.data?.waitlistPosition ?? '' }] satisfies ColDef<Registration>[])
+            : []),
+          {
+            headerName: '',
+            minWidth: 56,
+            pinned: 'left',
+            sortable: false,
+            headerComponent: () => (
               <input
                 type="checkbox"
                 className="size-4 accent-[var(--color-accent)]"
@@ -479,288 +519,297 @@ function RegistrationsTable({
                   setSelected(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())
                 }
               />
-            </th>
-            <th className="px-3 py-2.5">Participant</th>
-            <th className="px-3 py-2.5">Contact</th>
-            <th className="px-3 py-2.5">Country</th>
-            <th className="px-3 py-2.5">Skill</th>
-            <th className="px-3 py-2.5">Payment</th>
-            <th className="px-3 py-2.5">Submitted</th>
-            <th className="px-3 py-2.5 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((reg) => (
-            <RegistrationRow
-              key={reg.id}
-              reg={reg}
-              fields={fields}
-              status={status}
-              selected={selected.has(reg.id)}
-              onSelect={(v) => {
-                const next = new Set(selected);
-                if (v) next.add(reg.id);
-                else next.delete(reg.id);
-                setSelected(next);
-              }}
-              {...actions}
-            />
-          ))}
-        </tbody>
-      </table>
+            ),
+            cellRenderer: (params: ICellRendererParams<Registration, unknown, RegistrationGridContext>) => {
+              const reg = params.data;
+              const ctx = params.context;
+              if (!reg || !ctx) return null;
+              return (
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--color-accent)]"
+                  checked={ctx.selected.has(reg.id)}
+                  onChange={(e) => {
+                    const next = new Set(ctx.selected);
+                    if (e.target.checked) next.add(reg.id);
+                    else next.delete(reg.id);
+                    ctx.setSelected(next);
+                  }}
+                />
+              );
+            },
+          },
+          {
+            headerName: 'Participant',
+            minWidth: 180,
+            flex: 1,
+            pinned: 'left',
+            cellRenderer: (params: ICellRendererParams<Registration, unknown, RegistrationGridContext>) => {
+              const reg = params.data;
+              const ctx = params.context;
+              if (!reg || !ctx) return null;
+              const players = playersOf(reg);
+              const customEntries = Object.entries(reg.customFields ?? {});
+              const hasDetails = players.length > 0 || customEntries.length > 0 || !!reg.phone;
+              const open = ctx.expandedId === reg.id;
+              return (
+                <button
+                  type="button"
+                  className="flex items-start gap-1.5 text-left"
+                  onClick={() => ctx.setExpandedId(open ? null : reg.id)}
+                >
+                  {hasDetails ? (
+                    open ? (
+                      <ChevronDown className="mt-0.5 size-4 shrink-0 text-[var(--color-muted)]" />
+                    ) : (
+                      <ChevronRight className="mt-0.5 size-4 shrink-0 text-[var(--color-muted)]" />
+                    )
+                  ) : (
+                    <span className="size-4 shrink-0" />
+                  )}
+                  <span>
+                    <span className="font-semibold">{reg.teamName}</span>
+                    <span className="block text-xs text-[var(--color-muted)]">
+                      {players.length ? `${players.length} player${players.length === 1 ? '' : 's'}` : 'No roster'}
+                      {reg.status === 'WAITLISTED' && reg.waitlistPosition
+                        ? ` · waitlist #${reg.waitlistPosition}`
+                        : ''}
+                      {ctx.status === 'ALL' ? (
+                        <>
+                          {' · '}
+                          <StatusPill status={reg.status} waitlistPosition={reg.waitlistPosition} />
+                        </>
+                      ) : null}
+                    </span>
+                  </span>
+                </button>
+              );
+            },
+          },
+          {
+            headerName: 'Contact',
+            minWidth: 160,
+            cellRenderer: (params: ICellRendererParams<Registration>) => {
+              const reg = params.data;
+              if (!reg) return null;
+              return (
+                <span>
+                  <span className="block text-[var(--color-ink)]">
+                    {reg.user?.name ?? (reg.email ? 'Guest' : '—')}
+                  </span>
+                  {reg.email && <span className="block text-xs text-[var(--color-muted)]">{reg.email}</span>}
+                </span>
+              );
+            },
+          },
+          { headerName: 'Country', minWidth: 120, valueGetter: (p) => countryName(p.data?.countryCode) },
+          { headerName: 'Skill', minWidth: 110, valueGetter: (p) => skillLabel(p.data?.skillLevel) },
+          {
+            headerName: 'Payment',
+            minWidth: 150,
+            cellRenderer: (params: ICellRendererParams<Registration, unknown, RegistrationGridContext>) => {
+              const reg = params.data;
+              const ctx = params.context;
+              if (!reg || !ctx) return null;
+              return (
+                <div className="flex flex-col items-start gap-1">
+                  <PaymentBadge status={reg.paymentStatus} />
+                  {reg.amountCents > 0 && (
+                    <span className="text-xs text-[var(--color-muted)]">
+                      {formatMoney(reg.amountCents, reg.currency)}
+                    </span>
+                  )}
+                  {reg.paymentReference && (
+                    <span className="text-xs text-[var(--color-ink)]">Ref: {reg.paymentReference}</span>
+                  )}
+                  {reg.paymentStatus === 'UNPAID' && (
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        className="text-[10px] text-[var(--color-accent)] hover:underline"
+                        onClick={() => ctx.onVerify(reg.id)}
+                      >
+                        Verify
+                      </button>
+                      <button
+                        type="button"
+                        className="text-[10px] text-[var(--color-muted)] hover:underline"
+                        onClick={() => ctx.onAction(reg.id, { paymentStatus: 'PAID' })}
+                      >
+                        Mark paid
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            },
+          },
+          {
+            headerName: 'Submitted',
+            minWidth: 140,
+            valueGetter: (p) => (p.data ? formatDateTime(p.data.createdAt) : ''),
+          },
+          {
+            headerName: 'Actions',
+            minWidth: 260,
+            sortable: false,
+            cellRenderer: (params: ICellRendererParams<Registration, unknown, RegistrationGridContext>) => {
+              const reg = params.data;
+              const ctx = params.context;
+              if (!reg || !ctx) return null;
+              return (
+                <div className="flex flex-wrap justify-end gap-1">
+                  {reg.status !== 'APPROVED' && (
+                    <Button
+                      className="h-7 px-2 text-xs"
+                      disabled={ctx.busy}
+                      onClick={() =>
+                        ctx.onAction(
+                          reg.id,
+                          reg.paymentStatus === 'UNPAID'
+                            ? { paymentStatus: 'PAID', status: 'APPROVED' }
+                            : { status: 'APPROVED' },
+                        )
+                      }
+                    >
+                      {reg.status === 'WAITLISTED' ? 'Promote' : 'Accept as team'}
+                    </Button>
+                  )}
+                  {reg.status !== 'WAITLISTED' && reg.status !== 'WITHDRAWN' && (
+                    <Button
+                      variant="secondary"
+                      className="h-7 px-2 text-xs"
+                      disabled={ctx.busy}
+                      onClick={() => ctx.onAction(reg.id, { status: 'WAITLISTED' })}
+                    >
+                      Waitlist
+                    </Button>
+                  )}
+                  {reg.status !== 'REJECTED' && reg.status !== 'WITHDRAWN' && (
+                    <Button
+                      variant="secondary"
+                      className="h-7 px-2 text-xs"
+                      disabled={ctx.busy}
+                      onClick={() => ctx.onAction(reg.id, { status: 'REJECTED' })}
+                    >
+                      Reject
+                    </Button>
+                  )}
+                  {(reg.status === 'REJECTED' || reg.status === 'WITHDRAWN') && (
+                    <Button
+                      variant="secondary"
+                      className="h-7 px-2 text-xs"
+                      disabled={ctx.busy}
+                      onClick={() => ctx.onAction(reg.id, { status: 'PENDING' })}
+                    >
+                      Reopen
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    className="h-7 px-2 text-xs text-[var(--color-danger)]"
+                    disabled={ctx.busy}
+                    title="Delete registration"
+                    onClick={() => {
+                      if (confirm(`Delete the registration of ${reg.teamName}?`)) ctx.onDelete(reg.id);
+                    }}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              );
+            },
+          },
+        ]}
+      />
+      {expanded && (
+        <RegistrationDetails
+          reg={expanded}
+          fields={fields}
+          onAction={actions.onAction}
+        />
+      )}
     </div>
   );
 }
 
-function RegistrationRow({
+function RegistrationDetails({
   reg,
   fields,
-  status,
-  selected,
-  onSelect,
   onAction,
-  onDelete,
-  onVerify,
-  busy,
-  dragHandle,
 }: {
   reg: Registration;
   fields: RegistrationFieldDef[];
-  status: RegistrationStatusValue | 'ALL';
-  selected: boolean;
-  onSelect: (v: boolean) => void;
-  dragHandle?: React.ReactNode;
-} & RowActions) {
-  const [open, setOpen] = useState(false);
+  onAction: RowActions['onAction'];
+}) {
   const [notes, setNotes] = useState(reg.notes ?? '');
   const players = playersOf(reg);
   const customEntries = Object.entries(reg.customFields ?? {});
-  const hasDetails = players.length > 0 || customEntries.length > 0 || !!reg.phone;
-
   return (
-    <>
-      <tr className="border-b border-[var(--color-line)] last:border-0 hover:bg-[var(--color-surface)]/30">
-        <td className="px-3 py-2.5 align-top">
-          <div className="flex items-center gap-1">
-            {dragHandle}
-            <input
-              type="checkbox"
-              className="size-4 accent-[var(--color-accent)]"
-              checked={selected}
-              onChange={(e) => onSelect(e.target.checked)}
-            />
-          </div>
-        </td>
-        <td className="px-3 py-2.5 align-top">
-          <button
-            type="button"
-            className="flex items-start gap-1.5 text-left"
-            onClick={() => setOpen((v) => !v)}
-          >
-            {hasDetails ? (
-              open ? (
-                <ChevronDown className="mt-0.5 size-4 shrink-0 text-[var(--color-muted)]" />
-              ) : (
-                <ChevronRight className="mt-0.5 size-4 shrink-0 text-[var(--color-muted)]" />
-              )
-            ) : (
-              <span className="size-4 shrink-0" />
-            )}
-            <span>
-              <span className="font-semibold">{reg.teamName}</span>
-              <span className="block text-xs text-[var(--color-muted)]">
-                {players.length ? `${players.length} player${players.length === 1 ? '' : 's'}` : 'No roster'}
-                {reg.status === 'WAITLISTED' && reg.waitlistPosition
-                  ? ` · waitlist #${reg.waitlistPosition}`
-                  : ''}
-                {status === 'ALL' ? (
-                  <>
-                    {' · '}
-                    <StatusPill status={reg.status} waitlistPosition={reg.waitlistPosition} />
-                  </>
-                ) : null}
-              </span>
-            </span>
-          </button>
-        </td>
-        <td className="px-3 py-2.5 align-top text-[var(--color-muted)]">
-          <span className="block text-[var(--color-ink)]">
-            {reg.user?.name ?? (reg.email ? 'Guest' : '—')}
-          </span>
-          {reg.email && <span className="block text-xs">{reg.email}</span>}
-        </td>
-        <td className="px-3 py-2.5 align-top text-[var(--color-muted)]">{countryName(reg.countryCode)}</td>
-        <td className="px-3 py-2.5 align-top text-[var(--color-muted)]">{skillLabel(reg.skillLevel)}</td>
-        <td className="px-3 py-2.5 align-top">
-          <div className="flex flex-col items-start gap-1">
-            <PaymentBadge status={reg.paymentStatus} />
-            {reg.amountCents > 0 && (
-              <span className="text-xs text-[var(--color-muted)]">
-                {formatMoney(reg.amountCents, reg.currency)}
-              </span>
-            )}
-            {reg.paymentReference && (
-              <span className="text-xs text-[var(--color-ink)]">
-                Ref: {reg.paymentReference}
-              </span>
-            )}
-            {reg.paymentStatus === 'UNPAID' && (
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  className="text-[10px] text-[var(--color-accent)] hover:underline"
-                  onClick={() => onVerify(reg.id)}
-                >
-                  Verify
-                </button>
-                <button
-                  type="button"
-                  className="text-[10px] text-[var(--color-muted)] hover:underline"
-                  onClick={() => onAction(reg.id, { paymentStatus: 'PAID' })}
-                >
-                  Mark paid
-                </button>
-              </div>
-            )}
-          </div>
-        </td>
-        <td className="px-3 py-2.5 align-top text-xs text-[var(--color-muted)]">
-          {formatDateTime(reg.createdAt)}
-        </td>
-        <td className="px-3 py-2.5 align-top">
-          <div className="flex flex-wrap justify-end gap-1">
-            {reg.status !== 'APPROVED' && (
-              <Button
-                className="h-7 px-2 text-xs"
-                disabled={busy}
-                onClick={() =>
-                  onAction(
-                    reg.id,
-                    reg.paymentStatus === 'UNPAID'
-                      ? { paymentStatus: 'PAID', status: 'APPROVED' }
-                      : { status: 'APPROVED' },
-                  )
-                }
-              >
-                {reg.status === 'WAITLISTED' ? 'Promote' : 'Accept as team'}
-              </Button>
-            )}
-            {reg.status !== 'WAITLISTED' && reg.status !== 'WITHDRAWN' && (
-              <Button
-                variant="secondary"
-                className="h-7 px-2 text-xs"
-                disabled={busy}
-                onClick={() => onAction(reg.id, { status: 'WAITLISTED' })}
-              >
-                Waitlist
-              </Button>
-            )}
-            {reg.status !== 'REJECTED' && reg.status !== 'WITHDRAWN' && (
-              <Button
-                variant="secondary"
-                className="h-7 px-2 text-xs"
-                disabled={busy}
-                onClick={() => onAction(reg.id, { status: 'REJECTED' })}
-              >
-                Reject
-              </Button>
-            )}
-            {(reg.status === 'REJECTED' || reg.status === 'WITHDRAWN') && (
-              <Button
-                variant="secondary"
-                className="h-7 px-2 text-xs"
-                disabled={busy}
-                onClick={() => onAction(reg.id, { status: 'PENDING' })}
-              >
-                Reopen
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              className="h-7 px-2 text-xs text-[var(--color-danger)]"
-              disabled={busy}
-              title="Delete registration"
-              onClick={() => {
-                if (confirm(`Delete the registration of ${reg.teamName}?`)) onDelete(reg.id);
-              }}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-        </td>
-      </tr>
-      {open && (
-        <tr className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/30 last:border-0">
-          <td />
-          <td colSpan={7} className="px-3 py-3">
-            <div className="grid gap-4 md:grid-cols-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                  Roster
-                </p>
-                {players.length ? (
-                  <ul className="mt-1 space-y-0.5 text-sm">
-                    {players.map((p, i) => (
-                      <li key={i}>
-                        {p.name}
-                        {p.isCaptain ? (
-                          <span className="ml-1 text-xs text-[var(--color-accent)]">(C)</span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1 text-sm text-[var(--color-muted)]">—</p>
-                )}
-                {reg.phone && (
-                  <p className="mt-2 text-xs text-[var(--color-muted)]">Phone: {reg.phone}</p>
-                )}
-                {reg.waiverAcceptedAt && (
-                  <p className="mt-1 text-xs text-[var(--color-ok)]">
-                    Waiver accepted {formatDateTime(reg.waiverAcceptedAt)}
-                  </p>
-                )}
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                  Custom fields
-                </p>
-                {customEntries.length ? (
-                  <dl className="mt-1 space-y-1 text-sm">
-                    {customEntries.map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="text-xs text-[var(--color-muted)]">
-                          {fields.find((f) => f.id === k)?.label ?? k}
-                        </dt>
-                        <dd className="break-words">
-                          {typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v)}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : (
-                  <p className="mt-1 text-sm text-[var(--color-muted)]">—</p>
-                )}
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                  Host notes
-                </p>
-                <textarea
-                  className="field-textarea mt-1 min-h-20 text-xs"
-                  value={notes}
-                  placeholder="Private notes (only visible to managers)"
-                  onChange={(e) => setNotes(e.target.value)}
-                  onBlur={() => {
-                    if ((reg.notes ?? '') !== notes) onAction(reg.id, { notes });
-                  }}
-                />
-              </div>
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
+    <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)]/30 p-3">
+      <div className="grid gap-4 md:grid-cols-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">Roster</p>
+          {players.length ? (
+            <ul className="mt-1 space-y-0.5 text-sm">
+              {players.map((p, i) => (
+                <li key={i}>
+                  {p.name}
+                  {p.isCaptain ? (
+                    <span className="ml-1 text-xs text-[var(--color-accent)]">(C)</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-sm text-[var(--color-muted)]">—</p>
+          )}
+          {reg.phone && (
+            <p className="mt-2 text-xs text-[var(--color-muted)]">Phone: {reg.phone}</p>
+          )}
+          {reg.waiverAcceptedAt && (
+            <p className="mt-1 text-xs text-[var(--color-ok)]">
+              Waiver accepted {formatDateTime(reg.waiverAcceptedAt)}
+            </p>
+          )}
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+            Custom fields
+          </p>
+          {customEntries.length ? (
+            <dl className="mt-1 space-y-1 text-sm">
+              {customEntries.map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs text-[var(--color-muted)]">
+                    {fields.find((f) => f.id === k)?.label ?? k}
+                  </dt>
+                  <dd className="break-words">
+                    {typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-1 text-sm text-[var(--color-muted)]">—</p>
+          )}
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+            Host notes
+          </p>
+          <textarea
+            className="field-textarea mt-1 min-h-20 text-xs"
+            value={notes}
+            placeholder="Private notes (only visible to managers)"
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={() => {
+              if ((reg.notes ?? '') !== notes) onAction(reg.id, { notes });
+            }}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -778,94 +827,17 @@ function WaitlistTable({
   setSelected: (s: Set<string>) => void;
   onReorder: (ids: string[]) => void;
 } & RowActions) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
-  const ids = rows.map((r) => r.id);
-
-  function onDragEnd(e: DragEndEvent) {
-    const { active, over } = e;
-    if (!over || active.id === over.id) return;
-    const from = ids.indexOf(String(active.id));
-    const to = ids.indexOf(String(over.id));
-    if (from < 0 || to < 0) return;
-    onReorder(arrayMove(ids, from, to));
-  }
-
   return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--color-line)]">
-      <p className="border-b border-[var(--color-line)] px-3 py-2 text-xs text-[var(--color-muted)]">
-        Drag rows to change waitlist order. The top entry is promoted first.
-      </p>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="border-b border-[var(--color-line)] bg-[var(--color-surface)]/60 text-xs uppercase tracking-wide text-[var(--color-muted)]">
-              <tr>
-                <th className="w-16 px-3 py-2.5">#</th>
-                <th className="px-3 py-2.5">Participant</th>
-                <th className="px-3 py-2.5">Contact</th>
-                <th className="px-3 py-2.5">Country</th>
-                <th className="px-3 py-2.5">Skill</th>
-                <th className="px-3 py-2.5">Payment</th>
-                <th className="px-3 py-2.5">Submitted</th>
-                <th className="px-3 py-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            {rows.map((reg) => (
-              <SortableRegistrationRow
-                key={reg.id}
-                reg={reg}
-                fields={fields}
-                selected={selected.has(reg.id)}
-                onSelect={(v) => {
-                  const next = new Set(selected);
-                  if (v) next.add(reg.id);
-                  else next.delete(reg.id);
-                  setSelected(next);
-                }}
-                {...actions}
-              />
-            ))}
-          </table>
-        </SortableContext>
-      </DndContext>
-    </div>
-  );
-}
-
-function SortableRegistrationRow(
-  props: {
-    reg: Registration;
-    fields: RegistrationFieldDef[];
-    selected: boolean;
-    onSelect: (v: boolean) => void;
-  } & RowActions,
-) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: props.reg.id,
-  });
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.6 : 1,
-  };
-  return (
-    <tbody ref={setNodeRef} style={style}>
-      <RegistrationRow
-        {...props}
-        status="WAITLISTED"
-        dragHandle={
-          <button
-            type="button"
-            className="cursor-grab touch-none text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-            title={`Waitlist #${props.reg.waitlistPosition ?? '?'}`}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVertical className="size-4" />
-          </button>
-        }
-      />
-    </tbody>
+    <RegistrationsTable
+      rows={rows}
+      fields={fields}
+      status="WAITLISTED"
+      selected={selected}
+      setSelected={setSelected}
+      waitlist
+      onReorder={onReorder}
+      {...actions}
+    />
   );
 }
 

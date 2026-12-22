@@ -14,6 +14,8 @@ import { useAuth } from '@/lib/auth';
 import { Dialog } from '../dialog';
 import type { EventDetail, EventTicketWithSales } from '../event-types';
 import { fmtInTz, isoToLocalInput, localInputToIso } from '../event-utils';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 
 type Draft = {
   name: string;
@@ -151,98 +153,101 @@ export function ManageTickets({ event }: { event: EventDetail }) {
         </Button>
       </div>
 
-      <div className="panel-card overflow-x-auto rounded-2xl">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
-            <tr className="border-b border-[var(--color-line)]">
-              <th className="px-4 py-3">Ticket</th>
-              <th className="px-4 py-3 text-right">Price</th>
-              <th className="px-4 py-3 text-right">Sold</th>
-              <th className="px-4 py-3 text-right">Remaining</th>
-              <th className="px-4 py-3">Sales window</th>
-              <th className="px-4 py-3">Active</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && (
-              <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-[var(--color-muted)]">Loading…</td>
-              </tr>
-            )}
-            {!isLoading && tickets.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-[var(--color-muted)]">
-                  No ticket types yet. Create one to start selling.
-                </td>
-              </tr>
-            )}
-            {tickets.map((t) => (
-              <tr key={t.id} className="border-b border-[var(--color-line)]/60 last:border-0">
-                <td className="px-4 py-3">
-                  <p className="font-medium text-[var(--color-ink)]">{t.name}</p>
+      <AppGrid<EventTicketWithSales>
+        rows={tickets}
+        getRowId={(t) => t.id}
+        loading={isLoading}
+        emptyMessage="No ticket types yet. Create one to start selling."
+        rowHeight={56}
+        columns={[
+          {
+            headerName: 'Ticket',
+            minWidth: 180,
+            flex: 1,
+            pinned: 'left',
+            cellRenderer: (params: ICellRendererParams<EventTicketWithSales>) => {
+              const t = params.data;
+              if (!t) return null;
+              return (
+                <span>
+                  <span className="block font-medium text-[var(--color-ink)]">{t.name}</span>
                   {t.description && (
-                    <p className="line-clamp-1 text-xs text-[var(--color-muted)]">{t.description}</p>
+                    <span className="block truncate text-xs text-[var(--color-muted)]">{t.description}</span>
                   )}
-                </td>
-                <td className="px-4 py-3 text-right text-[var(--color-ink)]">
-                  {formatMoney(t.priceCents, t.currency)}
-                </td>
-                <td className="px-4 py-3 text-right text-[var(--color-ink)]">{t.sold}</td>
-                <td className="px-4 py-3 text-right text-[var(--color-ink)]">
-                  {t.remaining == null ? '∞' : t.remaining}
-                </td>
-                <td className="px-4 py-3 text-xs text-[var(--color-muted)]">
-                  {t.salesStartAt || t.salesEndAt ? (
-                    <>
-                      {t.salesStartAt ? fmtInTz(t.salesStartAt, event.timezone, 'MMM d, h:mm a') : 'Now'}
-                      {' → '}
-                      {t.salesEndAt ? fmtInTz(t.salesEndAt, event.timezone, 'MMM d, h:mm a') : 'Event end'}
-                    </>
-                  ) : (
-                    'Always'
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={t.isActive}
-                    onClick={() => toggleActive.mutate(t)}
-                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
-                      t.isActive ? 'bg-[var(--color-ok)]' : 'bg-[var(--color-progress)]'
+                </span>
+              );
+            },
+          },
+          { headerName: 'Price', minWidth: 100, valueGetter: (p) => (p.data ? formatMoney(p.data.priceCents, p.data.currency) : '') },
+          { headerName: 'Sold', field: 'sold', minWidth: 80 },
+          { headerName: 'Remaining', minWidth: 110, valueGetter: (p) => (p.data?.remaining == null ? '∞' : p.data.remaining) },
+          {
+            headerName: 'Sales window',
+            minWidth: 200,
+            valueGetter: (p) => {
+              const t = p.data;
+              if (!t) return '';
+              if (!t.salesStartAt && !t.salesEndAt) return 'Always';
+              const start = t.salesStartAt ? fmtInTz(t.salesStartAt, event.timezone, 'MMM d, h:mm a') : 'Now';
+              const end = t.salesEndAt ? fmtInTz(t.salesEndAt, event.timezone, 'MMM d, h:mm a') : 'Event end';
+              return `${start} → ${end}`;
+            },
+          },
+          {
+            headerName: 'Active',
+            minWidth: 90,
+            sortable: false,
+            cellRenderer: (params: ICellRendererParams<EventTicketWithSales>) => {
+              const t = params.data;
+              if (!t) return null;
+              return (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={t.isActive}
+                  onClick={() => toggleActive.mutate(t)}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
+                    t.isActive ? 'bg-[var(--color-ok)]' : 'bg-[var(--color-progress)]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block size-4 rounded-full bg-white transition ${
+                      t.isActive ? 'translate-x-[18px]' : 'translate-x-0.5'
                     }`}
+                  />
+                </button>
+              );
+            },
+          },
+          {
+            headerName: 'Actions',
+            minWidth: 110,
+            sortable: false,
+            cellRenderer: (params: ICellRendererParams<EventTicketWithSales>) => {
+              const t = params.data;
+              if (!t) return null;
+              return (
+                <div className="flex justify-end gap-1">
+                  <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(t)}>
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="px-2 py-1 text-xs text-[var(--color-danger)]"
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      if (confirm(`Delete ticket "${t.name}"?`)) remove.mutate(t.id);
+                    }}
                   >
-                    <span
-                      className={`inline-block size-4 rounded-full bg-white transition ${
-                        t.isActive ? 'translate-x-[18px]' : 'translate-x-0.5'
-                      }`}
-                    />
-                  </button>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1">
-                    <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(t)}>
-                      <Pencil className="size-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="px-2 py-1 text-xs text-[var(--color-danger)]"
-                      disabled={remove.isPending}
-                      onClick={() => {
-                        if (confirm(`Delete ticket "${t.name}"?`)) remove.mutate(t.id);
-                      }}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              );
+            },
+          },
+        ] satisfies ColDef<EventTicketWithSales>[]}
+      />
 
       <Dialog
         open={editing !== null}

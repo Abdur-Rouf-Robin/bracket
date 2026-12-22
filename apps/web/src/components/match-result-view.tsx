@@ -16,6 +16,7 @@ import {
   teamFromShare,
   teamInitials,
 } from '@/lib/team-display';
+import { formatPercent, isClashOfClans } from '@/lib/grid-columns';
 
 export type MatchResultData = {
   tournamentName?: string;
@@ -360,11 +361,17 @@ function MatchAttachmentLink({
 
 function WinnerBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/30">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--color-ok)_18%,transparent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-ok)] ring-1 ring-[color-mix(in_srgb,var(--color-ok)_40%,transparent)]">
       <Crown className="size-3" />
       Winner
     </span>
   );
+}
+
+function winnerRowClass(isWinner?: boolean) {
+  return isWinner
+    ? 'bg-[color-mix(in_srgb,var(--color-ok)_16%,var(--color-card))] ring-1 ring-[color-mix(in_srgb,var(--color-ok)_45%,transparent)]'
+    : 'bg-[var(--color-surface)]';
 }
 
 function formatTeamScore(team: {
@@ -569,36 +576,67 @@ export function MatchResultView({
   if (isCompact) {
     const showScore = data.displayMode !== 'percent';
     const showPercent = data.displayMode !== 'score';
+    const coc = isClashOfClans(data.gameName);
+    const scoreLabel = coc ? 'Stars' : 'Score';
+    const percentLabel = coc ? 'Avg destruction' : 'Percent';
 
     return (
       <>
       <div
         className={`rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] p-2 ${className}`}
       >
-        <div className="flex flex-col gap-2 sm:hidden">
+        <div className="mb-1 hidden grid-cols-[minmax(0,1fr)_4.5rem_6.5rem] gap-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)] sm:grid">
+          <span>Team</span>
+          {showScore && <span className="text-right">{scoreLabel}</span>}
+          {showPercent && <span className="text-right">{percentLabel}</span>}
+        </div>
+        <div className="flex flex-col gap-2">
           {([
             ['home', data.home],
             ['away', data.away],
           ] as const).map(([side, team]) => (
             <div
               key={side}
-              className={`flex items-center gap-2 rounded-lg px-2 py-2 ${
-                team.isWinner ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : ''
-              }`}
+              className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-2 sm:grid-cols-[minmax(0,1fr)_4.5rem_6.5rem] ${winnerRowClass(team.isWinner)}`}
             >
-              <TeamLogo team={teamFromShare(team)} name={team.name} size="md" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold leading-snug">{team.name}</p>
-                {team.isWinner && (
-                  <div className="mt-1">
-                    <WinnerBadge />
+              <div className="flex min-w-0 items-center gap-2">
+                <TeamLogo team={teamFromShare(team)} name={team.name} size="md" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold leading-snug text-[var(--color-ink)]">{team.name}</p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 sm:hidden">
+                    {showScore && (
+                      <span className="text-xs font-semibold tabular-nums text-[var(--color-ink)]">
+                        {formatTeamScore(team)} {coc ? 'stars' : ''}
+                      </span>
+                    )}
+                    {showPercent && (
+                      <span className="text-xs tabular-nums text-[var(--color-muted)]">
+                        {formatPercent(team.percent)} {coc ? 'avg dest.' : ''}
+                      </span>
+                    )}
+                    {team.isWinner && <WinnerBadge />}
                   </div>
-                )}
+                  {team.isWinner && (
+                    <div className="mt-1 hidden sm:block">
+                      <WinnerBadge />
+                    </div>
+                  )}
+                </div>
               </div>
               {showScore && (
-                <p className="font-display shrink-0 text-lg font-bold tabular-nums">
+                <p className="hidden text-right font-display text-lg font-bold tabular-nums text-[var(--color-ink)] sm:block">
                   {formatTeamScore(team)}
                 </p>
+              )}
+              {showPercent && (
+                <p className="hidden text-right text-sm font-semibold tabular-nums text-[var(--color-ink)] sm:block">
+                  {formatPercent(team.percent)}
+                </p>
+              )}
+              {!showScore && !showPercent && team.isWinner && (
+                <div className="sm:hidden">
+                  <WinnerBadge />
+                </div>
               )}
             </div>
           ))}
@@ -608,18 +646,13 @@ export function MatchResultView({
                 {data.setsLine}
               </p>
             )}
-            {showPercent && (
-              <p className="text-[10px] font-semibold tabular-nums text-[var(--color-muted)]">
-                {data.home.percent ?? '—'}% / {data.away.percent ?? '—'}%
-              </p>
-            )}
             {data.isDraw && (
               <span className="text-[10px] font-bold uppercase text-[var(--color-muted)]">
                 Draw
               </span>
             )}
             {data.isForfeit && (
-              <span className="text-[10px] font-bold uppercase text-amber-700">
+              <span className="text-[10px] font-bold uppercase text-[var(--color-warning)]">
                 Walkover
               </span>
             )}
@@ -634,86 +667,11 @@ export function MatchResultView({
               </span>
             )}
             {data.bestOf != null && data.bestOf > 1 && (
-              <span className="text-[10px] font-semibold text-indigo-700">
+              <span className="text-[10px] font-semibold text-[var(--color-accent)]">
                 Bo{data.bestOf}
               </span>
             )}
           </div>
-        </div>
-
-        <div className="hidden items-stretch gap-2 sm:flex">
-        <div
-          className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 ${
-            data.home.isWinner ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : ''
-          }`}
-        >
-          <TeamLogo team={teamFromShare(data.home)} name={data.home.name} size="md" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{data.home.name}</p>
-            {data.home.isWinner && <WinnerBadge />}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-col items-center justify-center px-1 text-center">
-          {showScore && (
-            <p className="font-display text-sm font-bold tabular-nums leading-tight">
-              {formatTeamScore(data.home)}
-              <span className="mx-1 text-[var(--color-muted)]">–</span>
-              {formatTeamScore(data.away)}
-            </p>
-          )}
-          {data.setsLine && (
-            <p className="text-[10px] font-medium tabular-nums text-[var(--color-muted)]">
-              {data.setsLine}
-            </p>
-          )}
-          {showPercent && (
-            <p className="text-[10px] font-semibold tabular-nums text-[var(--color-muted)]">
-              {data.home.percent ?? '—'}% / {data.away.percent ?? '—'}%
-            </p>
-          )}
-          {data.isDraw && (
-            <span className="text-[10px] font-bold uppercase text-[var(--color-muted)]">
-              Draw
-            </span>
-          )}
-          {data.isForfeit && (
-            <span className="text-[10px] font-bold uppercase text-amber-700">
-              Walkover
-            </span>
-          )}
-          {data.legNumber === 1 && (
-            <span className="text-[10px] font-semibold text-[var(--color-muted)]">
-              Leg 1
-            </span>
-          )}
-          {data.legNumber === 2 && (
-            <span className="text-[10px] font-semibold text-[var(--color-muted)]">
-              Leg 2
-            </span>
-          )}
-          {data.bestOf != null && data.bestOf > 1 && (
-            <span className="text-[10px] font-semibold text-indigo-700">
-              Bo{data.bestOf}
-            </span>
-          )}
-        </div>
-
-        <div
-          className={`flex min-w-0 flex-1 items-center justify-end gap-2 rounded-lg px-2 py-1.5 ${
-            data.away.isWinner ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : ''
-          }`}
-        >
-          <div className="min-w-0 text-right">
-            <p className="truncate text-sm font-semibold">{data.away.name}</p>
-            {data.away.isWinner && (
-              <div className="flex justify-end">
-                <WinnerBadge />
-              </div>
-            )}
-          </div>
-          <TeamLogo team={teamFromShare(data.away)} name={data.away.name} size="md" />
-        </div>
         </div>
       </div>
       {data.attachmentUrl && (
@@ -801,7 +759,7 @@ export function MatchResultView({
             <p className="text-[10px] uppercase tracking-widest text-white/40">
               Match result
             </p>
-            <p className="font-display text-lg font-bold text-amber-300">
+            <p className="font-display text-lg font-bold text-[var(--color-ok)]">
               {data.winner} wins
             </p>
           </div>
@@ -818,10 +776,17 @@ export function MatchResultView({
             <p className="text-xs text-white/50">{data.mvp.teamName}</p>
             <p className="mt-2 text-[11px] tabular-nums text-white/60">
               MVP {data.mvp.mvpScore}
-              {(data.mvp.goals > 0 || data.mvp.assists > 0) &&
-                ` · ${data.mvp.goals}G ${data.mvp.assists}A`}
-              {(data.mvp.kills > 0 || data.mvp.deaths > 0) &&
-                ` · ${data.mvp.kills}K/${data.mvp.deaths}D`}
+              {isClashOfClans(data.gameName)
+                ? ` · ${data.mvp.goals} stars · ${formatPercent(data.mvp.points)} destruction`
+                : `${
+                    data.mvp.goals > 0 || data.mvp.assists > 0
+                      ? ` · ${data.mvp.goals}G ${data.mvp.assists}A`
+                      : ''
+                  }${
+                    data.mvp.kills > 0 || data.mvp.deaths > 0
+                      ? ` · ${data.mvp.kills}K/${data.mvp.deaths}D`
+                      : ''
+                  }`}
               {data.mvp.rating != null && ` · ${data.mvp.rating} rating`}
             </p>
           </div>

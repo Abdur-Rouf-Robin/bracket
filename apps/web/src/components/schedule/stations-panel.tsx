@@ -7,6 +7,8 @@ import type { ScheduleMatchDto, ScheduleStationDto, StationStatusValue } from '@
 import { api } from '@/lib/api';
 import type { Tournament } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ICellRendererParams } from 'ag-grid-community';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from './icons';
@@ -143,35 +145,111 @@ export function StationsPanel({
         {stations.length === 0 ? (
           <p className="mt-4 text-sm text-[var(--color-muted)]">No stations yet — add one below.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-[11px] uppercase tracking-wide text-[var(--color-muted)]">
-                <tr className="border-b border-[var(--color-line)]">
-                  <th className="w-16 px-2 py-2">Order</th>
-                  <th className="px-2 py-2">Name</th>
-                  <th className="px-2 py-2">Private details</th>
-                  <th className="px-2 py-2">Status</th>
-                  <th className="px-2 py-2">Now playing</th>
-                  <th className="px-2 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {stations.map((s, idx) => (
-                  <StationEditRow
-                    key={s.id}
-                    station={s}
-                    tz={tz}
-                    onMove={(dir) => move(idx, dir)}
-                    canUp={idx > 0}
-                    canDown={idx < stations.length - 1}
-                    onSave={(body) => update.mutate({ id: s.id, ...body })}
-                    onDelete={() => {
-                      if (confirm(`Delete "${s.name}"? Matches assigned to it will be unassigned.`)) remove.mutate(s.id);
-                    }}
-                  />
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-4">
+            <AppGrid<StationRow>
+              rows={stations}
+              getRowId={(s) => s.id}
+              rowHeight={64}
+              context={{
+                tz,
+                stations,
+                move,
+                onSave: (id: string, body: { name?: string; privateDetails?: string | null; status?: StationStatusValue }) =>
+                  update.mutate({ id, ...body }),
+                onDelete: (station: StationRow) => {
+                  if (confirm(`Delete "${station.name}"? Matches assigned to it will be unassigned.`)) remove.mutate(station.id);
+                },
+              }}
+              columns={[
+                {
+                  headerName: 'Order',
+                  minWidth: 90,
+                  pinned: 'left',
+                  sortable: false,
+                  cellRenderer: (params: ICellRendererParams<StationRow, unknown, StationGridContext>) => {
+                    const station = params.data;
+                    const ctx = params.context;
+                    if (!station || !ctx) return null;
+                    const idx = ctx.stations.findIndex((s) => s.id === station.id);
+                    return (
+                      <div className="flex items-center gap-0.5">
+                        <button type="button" disabled={idx <= 0} onClick={() => ctx.move(idx, -1)} className="rounded p-1 text-[var(--color-muted)] hover:text-[var(--color-ink)] disabled:opacity-30">
+                          <ArrowUp className="size-3.5" />
+                        </button>
+                        <button type="button" disabled={idx < 0 || idx >= ctx.stations.length - 1} onClick={() => ctx.move(idx, 1)} className="rounded p-1 text-[var(--color-muted)] hover:text-[var(--color-ink)] disabled:opacity-30">
+                          <ArrowDown className="size-3.5" />
+                        </button>
+                      </div>
+                    );
+                  },
+                },
+                {
+                  headerName: 'Name',
+                  minWidth: 160,
+                  flex: 1,
+                  cellRenderer: (params: ICellRendererParams<StationRow, unknown, StationGridContext>) =>
+                    params.data ? <StationNameCell station={params.data} context={params.context} /> : null,
+                },
+                {
+                  headerName: 'Private details',
+                  minWidth: 180,
+                  flex: 1,
+                  cellRenderer: (params: ICellRendererParams<StationRow, unknown, StationGridContext>) =>
+                    params.data ? <StationDetailsCell station={params.data} context={params.context} /> : null,
+                },
+                {
+                  headerName: 'Status',
+                  minWidth: 120,
+                  cellRenderer: (params: ICellRendererParams<StationRow, unknown, StationGridContext>) => {
+                    const station = params.data;
+                    const ctx = params.context;
+                    if (!station || !ctx) return null;
+                    return (
+                      <select
+                        className={cn('field-select', station.status === 'CLOSED' && 'opacity-70')}
+                        style={{ width: 'auto' }}
+                        value={station.status}
+                        onChange={(e) => ctx.onSave(station.id, { status: e.target.value as StationStatusValue })}
+                      >
+                        <option value="OPEN">Open</option>
+                        <option value="IN_USE">In use</option>
+                        <option value="CLOSED">Closed</option>
+                      </select>
+                    );
+                  },
+                },
+                {
+                  headerName: 'Now playing',
+                  minWidth: 180,
+                  cellRenderer: (params: ICellRendererParams<StationRow, unknown, StationGridContext>) => {
+                    const station = params.data;
+                    const ctx = params.context;
+                    if (!station) return null;
+                    return station.currentMatch ? (
+                      <>
+                        {teamName(station.currentMatch.homeTeam)} vs {teamName(station.currentMatch.awayTeam)}
+                        {station.currentMatch.scheduledAt && ctx && (
+                          <span className="ml-1 font-mono text-[var(--color-muted)]">{fmtTime(station.currentMatch.scheduledAt, ctx.tz)}</span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-[var(--color-muted)]">—</span>
+                    );
+                  },
+                },
+                {
+                  headerName: '',
+                  minWidth: 70,
+                  sortable: false,
+                  cellRenderer: (params: ICellRendererParams<StationRow, unknown, StationGridContext>) =>
+                    params.data && params.context ? (
+                      <button type="button" onClick={() => params.context!.onDelete(params.data!)} className="rounded p-1 text-[var(--color-muted)] hover:text-[var(--color-danger)]" title="Delete">
+                        <Trash2 className="size-4" />
+                      </button>
+                    ) : null,
+                },
+              ]}
+            />
           </div>
         )}
       </div>
@@ -226,81 +304,56 @@ export function StationsPanel({
   );
 }
 
-function StationEditRow({
+type StationGridContext = {
+  tz: string;
+  stations: StationRow[];
+  move: (idx: number, dir: -1 | 1) => void;
+  onSave: (id: string, body: { name?: string; privateDetails?: string | null; status?: StationStatusValue }) => void;
+  onDelete: (station: StationRow) => void;
+};
+
+function StationNameCell({
   station,
-  tz,
-  onSave,
-  onDelete,
-  onMove,
-  canUp,
-  canDown,
+  context,
 }: {
   station: StationRow;
-  tz: string;
-  onSave: (body: { name?: string; privateDetails?: string | null; status?: StationStatusValue }) => void;
-  onDelete: () => void;
-  onMove: (dir: -1 | 1) => void;
-  canUp: boolean;
-  canDown: boolean;
+  context?: StationGridContext;
 }) {
   const [name, setName] = useState(station.name);
-  const [details, setDetails] = useState(station.privateDetails ?? '');
-  const dirty = name.trim() !== station.name || (details.trim() || null) !== (station.privateDetails ?? null);
-
+  const dirty = name.trim() !== station.name;
   return (
-    <tr className="border-b border-[var(--color-line)]/60 last:border-0">
-      <td className="px-2 py-2">
-        <div className="flex items-center gap-0.5">
-          <button type="button" disabled={!canUp} onClick={() => onMove(-1)} className="rounded p-1 text-[var(--color-muted)] hover:text-[var(--color-ink)] disabled:opacity-30">
-            <ArrowUp className="size-3.5" />
-          </button>
-          <button type="button" disabled={!canDown} onClick={() => onMove(1)} className="rounded p-1 text-[var(--color-muted)] hover:text-[var(--color-ink)] disabled:opacity-30">
-            <ArrowDown className="size-3.5" />
-          </button>
-        </div>
-      </td>
-      <td className="px-2 py-2">
-        <Input value={name} onChange={(e) => setName(e.target.value)} className="min-w-32 py-1" />
-      </td>
-      <td className="px-2 py-2">
-        <Input value={details} onChange={(e) => setDetails(e.target.value)} placeholder="—" className="min-w-40 py-1" />
-      </td>
-      <td className="px-2 py-2">
-        <select
-          className={cn('field-select', station.status === 'CLOSED' && 'opacity-70')}
-          style={{ width: 'auto' }}
-          value={station.status}
-          onChange={(e) => onSave({ status: e.target.value as StationStatusValue })}
+    <div className="flex items-center gap-1">
+      <Input value={name} onChange={(e) => setName(e.target.value)} className="min-w-32 py-1" />
+      {dirty && context && (
+        <Button type="button" className="px-2 py-1 text-xs" onClick={() => context.onSave(station.id, { name: name.trim() })}>
+          Save
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function StationDetailsCell({
+  station,
+  context,
+}: {
+  station: StationRow;
+  context?: StationGridContext;
+}) {
+  const [details, setDetails] = useState(station.privateDetails ?? '');
+  const dirty = (details.trim() || null) !== (station.privateDetails ?? null);
+  return (
+    <div className="flex items-center gap-1">
+      <Input value={details} onChange={(e) => setDetails(e.target.value)} placeholder="—" className="min-w-40 py-1" />
+      {dirty && context && (
+        <Button
+          type="button"
+          className="px-2 py-1 text-xs"
+          onClick={() => context.onSave(station.id, { privateDetails: details.trim() || null })}
         >
-          <option value="OPEN">Open</option>
-          <option value="IN_USE">In use</option>
-          <option value="CLOSED">Closed</option>
-        </select>
-      </td>
-      <td className="px-2 py-2 text-xs">
-        {station.currentMatch ? (
-          <>
-            {teamName(station.currentMatch.homeTeam)} vs {teamName(station.currentMatch.awayTeam)}
-            {station.currentMatch.scheduledAt && (
-              <span className="ml-1 font-mono text-[var(--color-muted)]">{fmtTime(station.currentMatch.scheduledAt, tz)}</span>
-            )}
-          </>
-        ) : (
-          <span className="text-[var(--color-muted)]">—</span>
-        )}
-      </td>
-      <td className="px-2 py-2 text-right">
-        <div className="flex items-center justify-end gap-1">
-          {dirty && (
-            <Button type="button" className="px-2 py-1 text-xs" onClick={() => onSave({ name: name.trim(), privateDetails: details.trim() || null })}>
-              Save
-            </Button>
-          )}
-          <button type="button" onClick={onDelete} className="rounded p-1 text-[var(--color-muted)] hover:text-[var(--color-danger)]" title="Delete">
-            <Trash2 className="size-4" />
-          </button>
-        </div>
-      </td>
-    </tr>
+          Save
+        </Button>
+      )}
+    </div>
   );
 }

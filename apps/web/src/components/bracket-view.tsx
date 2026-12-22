@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { EventResult, Match, Standing, Tournament } from '@/lib/types';
 import type { StandingAdjustment } from '@/lib/types-platform';
@@ -27,6 +27,8 @@ import {
 } from '@/components/symmetrical-bracket/use-bracket-layout';
 import { MatchResultView, matchToResultData } from '@/components/match-result-view';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { AppGrid } from '@/components/ui/app-grid';
+import type { ColDef, ICellRendererParams } from 'ag-grid-community';
 
 function teamLabel(m: Match, side: 'home' | 'away', showSeed = false) {
   const t = side === 'home' ? m.homeTeam : m.awayTeam;
@@ -444,42 +446,26 @@ function EventBoard({ tournament }: { tournament: Tournament }) {
       {events.map((ev) => (
         <section key={ev.key}>
           <h4 className="font-display text-lg font-semibold">{ev.label}</h4>
-          <div className="mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] text-[var(--color-ink)]">
-            <table className="w-full text-sm">
-              <thead className="bg-[var(--color-surface)] text-left text-[var(--color-ink)]">
-                <tr>
-                  <th className="px-3 py-2">Pos</th>
-                  <th className="px-3 py-2">Team</th>
-                  <th className="px-3 py-2">
-                    {isTime
-                      ? 'Time (sec)'
-                      : tournament.format === 'LEADERBOARD'
-                        ? 'Score'
-                        : 'Finish'}
-                  </th>
-                  <th className="px-3 py-2">Pts</th>
-                  <th className="px-3 py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ev.rows.map((r: EventResult) => (
-                  <tr key={r.id} className="border-t border-[var(--color-line)]">
-                    <td className="px-3 py-2 font-semibold tabular-nums">
-                      {r.status === 'COMPLETED' ? (r.position ?? '—') : '—'}
-                    </td>
-                    <td className="px-3 py-2 font-medium">{r.team.name}</td>
-                    <td className="px-3 py-2 tabular-nums">
-                      {r.status === 'COMPLETED' ? r.value : '—'}
-                    </td>
-                    <td className="px-3 py-2 tabular-nums">{r.points}</td>
-                    <td className="px-3 py-2 text-[var(--color-muted)]">
-                      {r.status}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <AppGrid<EventResult>
+            className="mt-2"
+            rows={ev.rows}
+            getRowId={(r) => r.id}
+            columns={[
+              {
+                headerName: 'Pos',
+                minWidth: 72,
+                valueGetter: (p) => (p.data?.status === 'COMPLETED' ? (p.data.position ?? '—') : '—'),
+              },
+              { headerName: 'Team', minWidth: 140, flex: 1, valueGetter: (p) => p.data?.team.name ?? '' },
+              {
+                headerName: isTime ? 'Time (sec)' : tournament.format === 'LEADERBOARD' ? 'Score' : 'Finish',
+                minWidth: 110,
+                valueGetter: (p) => (p.data?.status === 'COMPLETED' ? p.data.value : '—'),
+              },
+              { headerName: 'Pts', minWidth: 72, valueGetter: (p) => p.data?.points ?? 0 },
+              { headerName: 'Status', minWidth: 110, valueGetter: (p) => p.data?.status ?? '' },
+            ]}
+          />
         </section>
       ))}
     </div>
@@ -490,51 +476,54 @@ function MatchList({ matches, settings }: { matches: Match[]; settings?: Tournam
   const showSeeds = settings?.hideSeedNumbers !== true;
   const totalRounds = matches.length ? Math.max(...matches.map((m) => m.round)) : 1;
   return (
-    <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] text-[var(--color-ink)]">
-      <table className="match-list-table w-full text-sm">
-        <thead className="bg-[var(--color-surface)] text-left text-[var(--color-ink)]">
-          <tr>
-            <th className="px-2 py-2 sm:px-3">Round</th>
-            <th className="px-2 py-2 sm:px-3">Team 1</th>
-            <th className="px-2 py-2 sm:px-3">Score</th>
-            <th className="px-2 py-2 sm:px-3">Team 2</th>
-            <th className="hidden px-3 py-2 sm:table-cell">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {matches.map((m) => (
-            <tr key={m.id} className="border-t border-[var(--color-line)]">
-              <td className="px-2 py-2 sm:px-3">
-                {settings?.showCustomRoundLabels
-                  ? resolveRoundLabel(m.round, settings, totalRounds)
-                  : m.round}
-                {m.legNumber && m.legNumber > 1 ? (
-                  <span className="ml-1 text-[10px] text-[var(--color-muted)]">leg {m.legNumber}</span>
-                ) : null}
-              </td>
-              <td className="max-w-[7.5rem] px-2 py-2 font-medium sm:max-w-none sm:px-3">{teamLabel(m, 'home', showSeeds)}</td>
-              <td className="px-2 py-2 tabular-nums sm:px-3">
-                {m.status === 'COMPLETED' ? (
-                  m.sets && m.sets.length ? (
-                    <span title={formatMatchScore(m)}>
-                      {m.homeSetsWon ?? m.homeScore ?? 0} – {m.awaySetsWon ?? m.awayScore ?? 0}
-                      <span className="ml-1 font-mono text-[10px] text-[var(--color-muted)]">
-                        ({formatMatchScore(m)})
-                      </span>
+    <div className="mt-3">
+      <AppGrid<Match>
+        rows={matches}
+        getRowId={(m) => m.id}
+        columns={[
+          {
+            headerName: 'Round',
+            minWidth: 88,
+            cellRenderer: (params: ICellRendererParams<Match>) => {
+              const m = params.data;
+              if (!m) return null;
+              return (
+                <span>
+                  {settings?.showCustomRoundLabels
+                    ? resolveRoundLabel(m.round, settings, totalRounds)
+                    : m.round}
+                  {m.legNumber && m.legNumber > 1 ? (
+                    <span className="ml-1 text-[10px] text-[var(--color-muted)]">leg {m.legNumber}</span>
+                  ) : null}
+                </span>
+              );
+            },
+          },
+          { headerName: 'Team 1', minWidth: 140, flex: 1, valueGetter: (p) => (p.data ? teamLabel(p.data, 'home', showSeeds) : '') },
+          {
+            headerName: 'Score',
+            minWidth: 120,
+            cellRenderer: (params: ICellRendererParams<Match>) => {
+              const m = params.data;
+              if (!m) return null;
+              if (m.status !== 'COMPLETED') return '—';
+              if (m.sets && m.sets.length) {
+                return (
+                  <span title={formatMatchScore(m)}>
+                    {m.homeSetsWon ?? m.homeScore ?? 0} – {m.awaySetsWon ?? m.awayScore ?? 0}
+                    <span className="ml-1 font-mono text-[10px] text-[var(--color-muted)]">
+                      ({formatMatchScore(m)})
                     </span>
-                  ) : (
-                    `${m.homeScore ?? 0} – ${m.awayScore ?? 0}`
-                  )
-                ) : (
-                  '—'
-                )}
-              </td>
-              <td className="max-w-[7.5rem] px-2 py-2 font-medium sm:max-w-none sm:px-3">{teamLabel(m, 'away', showSeeds)}</td>
-              <td className="hidden px-3 py-2 text-[var(--color-muted)] sm:table-cell">{m.status}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                  </span>
+                );
+              }
+              return `${m.homeScore ?? 0} – ${m.awayScore ?? 0}`;
+            },
+          },
+          { headerName: 'Team 2', minWidth: 140, flex: 1, valueGetter: (p) => (p.data ? teamLabel(p.data, 'away', showSeeds) : '') },
+          { headerName: 'Status', minWidth: 110, valueGetter: (p) => p.data?.status ?? '' },
+        ]}
+      />
     </div>
   );
 }
@@ -859,41 +848,6 @@ function effectiveCriteria(settings: TournamentSettings, isSwiss: boolean, isCri
   return list;
 }
 
-function StandingsTableScroll({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [canScroll, setCanScroll] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () => setCanScroll(el.scrollWidth - el.clientWidth > 4);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    const table = el.querySelector('table');
-    if (table) ro.observe(table);
-    window.addEventListener('resize', update);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className="table-scroll mt-2 overflow-x-auto rounded-xl border border-[var(--color-line)] bg-[var(--color-card)] text-[var(--color-ink)]"
-    >
-      {canScroll ? (
-        <p className="px-3 pt-2 text-[11px] text-[var(--color-muted)] sm:hidden">
-          Swipe sideways for more columns
-        </p>
-      ) : null}
-      {children}
-    </div>
-  );
-}
-
 export function StandingsTable({
   tournament,
   showFootnote = true,
@@ -1171,46 +1125,42 @@ export function StandingsTable({
             {(!useTabs || activeGroup === 'ALL') && (
               <h3 className="font-display text-lg font-semibold">{g.name}</h3>
             )}
-            <StandingsTableScroll>
-              <table className="standings-table w-full text-sm">
-                <thead className="bg-[var(--color-surface)] text-left text-[var(--color-ink)]">
-                  <tr>
-                    {columns.map((col) => (
-                      <th
-                        key={col}
-                        data-col={col}
-                        className={`px-3 py-2 ${col === 'TEAM' ? '' : 'whitespace-nowrap'}`}
-                        title={columnTitle(col)}
-                      >
-                        {header(col)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((s) => {
-                    const advancing = advancePerGroup > 0 && s.rank <= advancePerGroup;
-                    return (
-                      <tr
-                        key={s.teamId ?? s.team.id}
-                        className={`border-t border-[var(--color-line)] text-[var(--color-ink)] transition-colors even:bg-[var(--color-surface)]/40 ${
-                          advancing
-                            ? 'border-l-2 border-l-[var(--color-accent)] bg-[var(--color-accent)]/5'
-                            : 'border-l-2 border-l-transparent'
-                        }`}
-                        title={advancing ? 'Advances to the knockout stage' : undefined}
-                      >
-                        {columns.map((col) => (
-                          <td key={col} data-col={col} className={`px-3 py-2 ${col === 'TEAM' ? '' : 'tabular-nums'}`}>
-                            {cell(col, s)}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </StandingsTableScroll>
+            <AppGrid<Standing>
+              className="mt-2"
+              rows={rows}
+              getRowId={(s) => s.teamId ?? s.team.id}
+              getRowClass={(s) =>
+                advancePerGroup > 0 && s.rank <= advancePerGroup ? 'standings-advance-row' : undefined
+              }
+              columns={[...columns]
+                .sort((a, b) => {
+                  const order = (col: StandingsColumn) => (col === 'RANK' ? 0 : col === 'TEAM' ? 1 : 2);
+                  return order(a) - order(b);
+                })
+                .map((col): ColDef<Standing> => {
+                  const headerName = String(header(col));
+                  const width =
+                    col === 'TEAM'
+                      ? 176
+                      : col === 'RANK'
+                        ? 56
+                        : Math.max(72, Math.min(168, headerName.length * 9 + 28));
+                  return {
+                    colId: col,
+                    headerName,
+                    headerTooltip: columnTitle(col),
+                    pinned: col === 'RANK' || col === 'TEAM' ? 'left' : undefined,
+                    lockPinned: col === 'RANK' || col === 'TEAM',
+                    width,
+                    minWidth: col === 'TEAM' ? 148 : width,
+                    flex: col === 'TEAM' ? 1 : undefined,
+                    wrapHeaderText: true,
+                    autoHeaderHeight: true,
+                    cellRenderer: (params: ICellRendererParams<Standing>) =>
+                      params.data ? cell(col, params.data) : null,
+                  };
+                })}
+            />
             {advancePerGroup > 0 && (
               <p className="mt-1 text-[11px] text-[var(--color-muted)]">
                 Top {advancePerGroup} advance to the knockout stage.
