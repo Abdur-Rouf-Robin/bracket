@@ -1,8 +1,8 @@
-// File: /var/www/bracket/apps/web/src/app/t/[slug]/page.tsx
-import * as entry from '../../../../../src/app/t/[slug]/page.js'
+// File: /var/www/bracket/apps/web/src/app/login/page.tsx
+import * as entry from '../../../../src/app/login/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 
-type TEntry = typeof import('../../../../../src/app/t/[slug]/page.js')
+type TEntry = typeof import('../../../../src/app/login/page.js')
 
 type SegmentParams<T extends Object = any> = T extends Record<string, any>
   ? { [K in keyof T]: T[K] extends string ? string | string[] | undefined : never }

@@ -1,3 +1,5 @@
 {
-  "/t/[slug]/page": "app/t/[slug]/page.js"
+  "/communities/page": "app/communities/page.js",
+  "/events/page": "app/events/page.js",
+  "/login/page": "app/login/page.js"
 }

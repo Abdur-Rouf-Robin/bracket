@@ -4,18 +4,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  BookOpen,
-  Building2,
   CalendarDays,
   ChevronDown,
   CircleDot,
   ClipboardList,
   Coins,
   Code2,
-  Compass,
   CreditCard,
   Feather,
-  Gamepad2,
   Goal,
   LayoutDashboard,
   LogOut,
@@ -72,17 +68,6 @@ function createLinksFor(isAdmin: boolean): NavLink[] {
   return CREATE_LINKS.filter((item) => item.href !== '/tournaments/announce' || isAdmin);
 }
 
-export const SCOREBOARD_LINKS: NavLink[] = [
-  { label: 'Events', href: '/sports/cricket/events', description: 'Name an event, then open the scoreboard', icon: <ClipboardList className="size-4" /> },
-  { label: 'Cricket hub', href: '/sports/cricket', description: 'T20, ODI, Test and The Hundred', icon: <CircleDot className="size-4" /> },
-  { label: 'Football', href: '/sports/football/events', description: 'Tap goals and cards, share a watch link', icon: <Goal className="size-4" /> },
-  { label: 'Badminton', href: '/sports/badminton/events', description: 'Rally points, best of 3, share a watch link', icon: <Feather className="size-4" /> },
-];
-
-export const SPORTS_LINKS: NavLink[] = [
-  { label: 'Football', href: '/sports/football', description: 'Goals, ET and penalties', icon: <Goal className="size-4" /> },
-];
-
 export const FORMAT_LINKS: NavLink[] = [
   { label: 'Single elimination', href: '/formats/single-elimination' },
   { label: 'Double elimination', href: '/formats/double-elimination' },
@@ -94,15 +79,6 @@ export const FORMAT_LINKS: NavLink[] = [
   { label: 'Racing', href: '/formats/racing' },
   { label: 'Gauntlet', href: '/formats/gauntlet' },
   { label: 'Custom bracket', href: '/formats/custom-bracket' },
-];
-
-const FIND_LINKS: NavLink[] = [
-  { label: 'Browse tournaments', href: '/browse', icon: <Compass className="size-4" /> },
-  { label: 'Search', href: '/search', icon: <Search className="size-4" /> },
-  { label: 'Communities', href: '/communities', icon: <Users className="size-4" /> },
-  { label: 'Events', href: '/events', icon: <CalendarDays className="size-4" /> },
-  { label: 'Circuits', href: '/circuits', icon: <Trophy className="size-4" /> },
-  { label: 'Games', href: '/games', icon: <Gamepad2 className="size-4" /> },
 ];
 
 const SECTION_LINKS = [
@@ -378,16 +354,20 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
     setOpen(false);
   }, [pathname]);
 
+  const currentPath = pathname ?? '';
+  const itemClass = (active: boolean) =>
+    cn(
+      'flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium hover:bg-[var(--color-surface)]',
+      active ? 'bg-[var(--color-surface)] text-[var(--color-ink)]' : 'text-[var(--color-ink)]',
+    );
+
   const section = (title: string, items: NavLink[]) => (
     <div>
       <p className="menu-label px-1">{title}</p>
       <ul className="mt-1 space-y-0.5">
         {items.map((i) => (
           <li key={i.href}>
-            <Link
-              href={i.href}
-              className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
-            >
+            <Link href={i.href} className={itemClass(currentPath === i.href || currentPath.startsWith(`${i.href}/`))}>
               {i.icon && <span className="text-[var(--color-accent)]">{i.icon}</span>}
               {i.label}
             </Link>
@@ -423,13 +403,25 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
               <Button asChild><Link href="/register">{t('nav.start')}</Link></Button>
             </div>
           )}
+          <nav aria-label="Primary" className="space-y-1">
+            {SECTION_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={itemClass(item.match(currentPath))}
+              >
+                {t(item.key)}
+              </Link>
+            ))}
+          </nav>
+          {section(t('nav.create'), createLinksFor(isAdmin))}
           <div>
             <p className="menu-label px-1">{t('nav.feather')}</p>
             <p className="menu-label mt-3 px-1">Cricket</p>
             <ul className="mt-1 space-y-0.5">
-              {sportLedgerLinks('cricket', pathname ?? '').map((item) => (
+              {sportLedgerLinks('cricket', currentPath).map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                  <Link href={item.href} className={itemClass(currentPath === item.href || currentPath.startsWith(`${item.href}/`))}>
                     {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
                     {item.label}
                   </Link>
@@ -438,9 +430,9 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
             </ul>
             <p className="menu-label mt-3 px-1">Football</p>
             <ul className="mt-1 space-y-0.5">
-              {sportLedgerLinks('football', pathname ?? '').map((item) => (
+              {sportLedgerLinks('football', currentPath).map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                  <Link href={item.href} className={itemClass(currentPath === item.href || currentPath.startsWith(`${item.href}/`))}>
                     {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
                     {item.label}
                   </Link>
@@ -449,9 +441,9 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
             </ul>
             <p className="menu-label mt-3 px-1">Badminton</p>
             <ul className="mt-1 space-y-0.5">
-              {badmintonLinks(pathname ?? '').map((item) => (
+              {badmintonLinks(currentPath).map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-surface)]">
+                  <Link href={item.href} className={itemClass(currentPath === item.href || currentPath.startsWith(`${item.href}/`))}>
                     {item.icon && <span className="text-[var(--color-accent)]">{item.icon}</span>}
                     {item.label}
                   </Link>
@@ -459,6 +451,17 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
               ))}
             </ul>
           </div>
+          <nav aria-label="More" className="space-y-1">
+            {TOP_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={itemClass(currentPath === item.href || currentPath.startsWith(`${item.href}/`))}
+              >
+                {item.label === 'Pricing' ? t('nav.pricing') : item.label === 'Help' ? t('nav.help') : item.label}
+              </Link>
+            ))}
+          </nav>
           {loggedIn &&
             section('Account', [
               { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="size-4" /> },
@@ -471,22 +474,6 @@ function MobileDrawer({ loggedIn, isAdmin }: { loggedIn: boolean; isAdmin: boole
               { label: 'Developer', href: '/settings/developer', icon: <Code2 className="size-4" /> },
               ...(isAdmin ? [{ label: 'Admin', href: '/admin', icon: <Shield className="size-4" /> }] : []),
             ])}
-          {section('Browse', [
-            { label: t('nav.event'), href: '/events', icon: <CalendarDays className="size-4" /> },
-            { label: t('nav.tournament'), href: '/browse', icon: <Trophy className="size-4" /> },
-            { label: t('nav.community'), href: '/communities', icon: <Users className="size-4" /> },
-          ])}
-          {section('Create', createLinksFor(isAdmin))}
-          {section('Scoreboards', SCOREBOARD_LINKS)}
-          {section('Find', FIND_LINKS)}
-          {section('More', [
-            { label: 'Pricing', href: '/pricing', icon: <CreditCard className="size-4" /> },
-            { label: 'Help center', href: '/help', icon: <BookOpen className="size-4" /> },
-            { label: 'Features', href: '/features', icon: <Sparkles className="size-4" /> },
-            { label: 'About', href: '/about', icon: <Building2 className="size-4" /> },
-            ...SPORTS_LINKS,
-            ...FORMAT_LINKS,
-          ])}
           <div className="flex items-center justify-between border-t border-[var(--color-line)] pt-4">
             <span className="text-sm text-[var(--color-muted)]">Theme</span>
             <ThemeToggle />

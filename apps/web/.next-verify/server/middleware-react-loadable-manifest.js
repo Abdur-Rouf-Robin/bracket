@@ -1,1 +1,1 @@
-self.__REACT_LOADABLE_MANIFEST="{\"components/cricket-coin-toss-dynamic.tsx -> @/components/cricket-coin-toss\":{\"id\":\"components/cricket-coin-toss-dynamic.tsx -> @/components/cricket-coin-toss\",\"files\":[\"static/chunks/_app-pages-browser_src_components_cricket-coin-toss_tsx.js\"]},\"components/match-result-view.tsx -> @/lib/export-png\":{\"id\":\"components/match-result-view.tsx -> @/lib/export-png\",\"files\":[]}}"
+self.__REACT_LOADABLE_MANIFEST="{}"
